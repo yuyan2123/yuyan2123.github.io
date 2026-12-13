@@ -1,0 +1,13 @@
+<svg viewBox="0 0 900 675" width="900" height="675" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <path id="quill" d="M0 100C38 93 37 6 105 0 77 21 77 91 41 100Z"/>
+    <g id="mark" fill="#1566E8"><use href="#quill"/><use href="#quill" x="49"/><use href="#quill" x="98"/></g>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="#cedbec"/></pattern>
+  </defs>
+  <rect width="900" height="675" fill="#f2f7fd"/>
+  <path d="M50 75H850V475H50Z" fill="url(#grid)"/>
+  <path d="M50 150H850M50 400H850M195 400 350 150M317.5 400 472.5 150M440 400 595 150M562.5 400 717.5 150" fill="none" stroke="#80a5de" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <use href="#mark" transform="translate(195 150) scale(2.5)"/>
+  <use href="#mark" transform="translate(290 558) scale(.75)"/>
+  <use href="#mark" transform="translate(496 578) scale(.35)"/>
+</svg>

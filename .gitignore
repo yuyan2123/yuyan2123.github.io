@@ -1,9 +1,0 @@
-# Local-only working notes (kept on disk, not tracked)
-CLAUDE.md
-
-# OS / editor cruft
-.DS_Store
-Thumbs.db
-
-# Local design records, screenshots, and verification artifacts
-.hallmark/

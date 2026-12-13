@@ -1,0 +1,18 @@
+<svg viewBox="0 0 900 675" width="900" height="675" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <g id="screen">
+      <rect width="340" height="403" rx="86" fill="#050505" stroke="#3c3c3c" stroke-width="3"/>
+      <path d="M32 272Q55 252 89 261T156 248 230 233 296 209" fill="none" stroke="#ff6400" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="296" cy="209" r="7" fill="#fff" stroke="#ff6400" stroke-width="4"/>
+      <text x="170" y="200" fill="#ff6400" font-size="26" font-weight="bold">KM</text>
+      <path d="M170 300V363" stroke="#454545" stroke-width="2"/>
+    </g>
+  </defs>
+  <rect width="900" height="675" fill="#19191c"/>
+  <g fill="white" text-anchor="middle" font-family="Arial, sans-serif">
+    <use href="#screen" x="81" y="136"/><use href="#screen" x="479" y="136"/>
+    <g font-weight="bold" font-size="116"><text x="251" y="288">1.11</text><text x="649" y="288">5.02</text></g>
+    <g font-size="30"><text x="176" y="476">05:28</text><text x="326" y="476">4’56”</text><text x="574" y="476">24:17</text><text x="724" y="476">4’50”</text></g>
+  </g>
+  <path d="M219 85V306M219 317V590M617 85V306M617 317V590" stroke="#ff7200" stroke-dasharray="6 6" stroke-width="1.5" opacity=".8"/>
+</svg>

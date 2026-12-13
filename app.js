@@ -1,0 +1,371 @@
+const labels = {
+  zh: {
+    details: "作品詳情", back: "返回作品集", share: "複製連結", shared: "已複製連結",
+    responsibility: "負責項目", tools: "使用工具", view: "放大查看", prevImg: "上一張", nextImg: "下一張",
+    nav: "主選單", work: "作品", about: "關於我", contact: "聯絡我", switch: "EN",
+    language: "Switch to English", browse: "查看作品", featured: "精選作品",
+    all: "查看全部作品", collapse: "收合作品", top: "回到頂端", next: "下一件作品",
+    close: "關閉", copy: "複製電子郵件地址", copied: "已複製信箱", manual: "請手動複製已選取的信箱"
+  },
+  en: {
+    details: "View project", back: "Back to work", share: "Copy link", shared: "Link copied",
+    responsibility: "My role", tools: "Tools", view: "Enlarge", prevImg: "Previous image", nextImg: "Next image",
+    nav: "Main navigation", work: "Work", about: "About", contact: "Contact", switch: "繁中",
+    language: "切換至繁體中文", browse: "View work", featured: "Selected work",
+    all: "View all work", collapse: "Show less", top: "Back to top", next: "Next project",
+    close: "Close", copy: "Copy email address", copied: "Email copied", manual: "Please copy the selected email address"
+  }
+};
+
+const $ = selector => document.querySelector(selector);
+// Accept links saved from the previous website.
+const startSection = new URLSearchParams(location.search).get("section");
+if (startSection === "work" || startSection === "about") {
+  const url = new URL(location.href);
+  url.searchParams.delete("section");
+  const state = { ...history.state, expanded: startSection === "work" };
+  // Some browsers restrict URL edits on local files.
+  history.replaceState(state, "", location.protocol === "file:" ? null : url);
+}
+const dialog = $("dialog");
+const expand = $("#expand");
+const cardList = $("#projects");
+let lang = "zh";
+try { if (localStorage.getItem("language") === "en") lang = "en"; } catch {}
+let current;
+const workLink = $('nav [data-text="work"]');
+const aboutLink = $('nav [data-text="about"]');
+setupProject();
+$("#intro").textContent = profile.greeting;
+$(".portrait").alt = profile.name;
+const motionStyle = getComputedStyle(document.documentElement);
+const settle = motionStyle.getPropertyValue("--settle").trim();
+const travel = parseFloat(motionStyle.getPropertyValue("--travel"));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let feedbackTimer;
+
+if (profile.signature) {
+  $(".signature img").src = profile.signature;
+  $(".signature img").alt = profile.name;
+} else {
+  $(".signature").textContent = profile.name;
+}
+$("#mail").href = "mailto:" + profile.email;
+$("#mail").textContent = profile.email;
+$("#copyright").textContent = "© " + new Date().getFullYear() + " " + profile.name;
+
+function setExpanded(expanded) {
+  expand.setAttribute("aria-expanded", expanded);
+  cardList.classList.toggle("expanded", expanded && projects.length === 4);
+  $("#projectsTitle").textContent = expanded ? (lang === "zh" ? "全部作品" : "All work") : labels[lang].featured;
+  $("#expand span").textContent = labels[lang][expanded ? "collapse" : "all"];
+  [...cardList.children].forEach((card, i) => card.hidden = i >= 3 && !expanded);
+}
+
+function outbound(title, url) {
+  const a = textNode("a", title);
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener";
+  a.insertAdjacentHTML("beforeend", '<svg aria-hidden="true"><use href="#out"/></svg>');
+  return a;
+}
+
+$("#socials").replaceChildren(...profile.socials.map(([name, url]) => outbound(name, url)));
+$("#music").replaceChildren(...profile.music.map(([title, artist, id]) => {
+  const link = outbound(title, "https://open.spotify.com/track/" + id);
+  link.append(textNode("span", artist));
+  return link;
+}));
+
+function renderAbout(strings) {
+  $(".studio").alt = strings.harbor;
+  $("#history").replaceChildren(...strings.history.map(([years, title, detail]) => {
+    const entry = document.createElement("section");
+    entry.append(textNode("span", years), textNode("h3", title), textNode("p", detail));
+    return entry;
+  }));
+  $("#tools").replaceChildren(...strings.toolsList.flatMap(([name, list]) =>
+    [textNode("dt", name), textNode("dd", list)]));
+}
+
+function render() {
+  const params = new URLSearchParams(location.search);
+  current = projects.find(p => p.slug === params.get("project"));
+  $("#portfolio").hidden = Boolean(current);
+  $("#case").hidden = !current;
+  $(".signature").href = current ? location.pathname : "#home";
+  aboutLink.href = current ? location.pathname + "#about" : "#about";
+  workLink.href = current ? location.pathname + (projects.indexOf(current) >= 3 ? "?all" : "") + "#work" : "#work";
+  document.querySelectorAll(".back").forEach(a => a.href = workLink.href);
+  if (!current) {
+    $(".portrait").src = profile.portrait;
+    $(".studio").src = profile.studio;
+    expand.setAttribute("aria-expanded", history.state?.expanded ?? params.has("all"));
+  }
+
+  const strings = { ...labels[lang], ...profile[lang] };
+  document.documentElement.lang = lang === "en" ? "en" : "zh-Hant";
+  document.title = profile.name + " — " + strings.role;
+  $('meta[name="description"]').content = strings.intro + " " + strings.focus;
+  document.querySelectorAll("[data-text]").forEach(el => {
+    el.textContent = strings[el.dataset.text];
+  });
+  for (const [el, key] of [["nav","nav"],["#lang","language"],["#close","close"],["#copyMail","copy"]]) {
+    $(el).setAttribute("aria-label", strings[key]);
+  }
+
+  if (current) {
+    renderProject(current, strings);
+    return;
+  }
+  renderAbout(strings);
+  // Reuse covers so language changes and returns don't collapse the grid mid-scroll.
+  projects.forEach((project, i) => {
+    let card = cardList.children[i];
+    if (!card) {
+      card = $("#card").content.firstElementChild.cloneNode(true);
+      const image = card.querySelector("img");
+      if (i >= 3) image.loading = "lazy";
+      image.src = project.image;
+      card.href = projectLink(project);
+      cardList.append(card);
+    }
+    card.querySelector("strong").textContent = project[lang].name;
+    card.querySelector(".caption span").textContent = project[lang].type;
+    card.querySelector(".excerpt").textContent = project[lang].story;
+    card.querySelector(".see span").textContent = strings.details;
+  });
+  expand.hidden = projects.length <= 3;
+
+  setExpanded(expand.getAttribute("aria-expanded") === "true");
+}
+
+$("#lang").onclick = () => {
+  lang = lang === "zh" ? "en" : "zh";
+  try { localStorage.setItem("language", lang); } catch {}
+  const y = scrollY;
+  render();
+  window.scrollTo(0, y);
+  observeContent();
+};
+expand.onclick = () => {
+  const opening = expand.getAttribute("aria-expanded") !== "true";
+  setExpanded(opening);
+  observeContent();
+  history.replaceState({ ...history.state, expanded: opening }, "");
+  if (!opening) return;
+  const more = cardList.children[3];
+  if (more.getBoundingClientRect().bottom > innerHeight - 24) {
+    scrollToSection(more, true);
+  }
+};
+$("#copyMail").onclick = async () => {
+  clearTimeout(feedbackTimer);
+  const icon = $("#copyMail use");
+  try {
+    await navigator.clipboard.writeText(profile.email);
+    $("#feedback").textContent = labels[lang].copied;
+    icon.setAttribute("href", "#check");
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents($("#mail"));
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+    $("#feedback").textContent = labels[lang].manual;
+  }
+  feedbackTimer = setTimeout(() => {
+    icon.setAttribute("href", "#copy");
+    $("#feedback").textContent = "";
+  }, 2500);
+};
+render();
+if (!current && (startSection === "work" || startSection === "about")) {
+  document.getElementById(startSection).scrollIntoView();
+}
+
+// Only animate explicit navigation. Wheel, touch and browser history stay native.
+let frame;
+function stopScroll() {
+  cancelAnimationFrame(frame);
+}
+
+function scrollToSection(target, center = false) {
+  stopScroll();
+  const root = document.documentElement;
+  const header = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+  const rect = target.getBoundingClientRect();
+  const start = window.scrollY;
+  const offset = center ? (innerHeight + header - rect.height) / 2 : header;
+  const end = Math.max(0, Math.min(start + rect.top - offset, root.scrollHeight - root.clientHeight));
+  const distance = end - start;
+  if (reduceMotion.matches || Math.abs(distance) < 2) {
+    window.scrollTo(0, end);
+    return;
+  }
+
+  // Critically damped spring, starting at rest. The time constant is in ms.
+  const tau = Math.min(117, 34 + 1.5 * Math.sqrt(Math.abs(distance)));
+  const started = performance.now();
+  function step(now) {
+    const t = Math.max(0, now - started) / tau;
+    const remaining = distance * (1 + t) * Math.exp(-t);
+    if (reduceMotion.matches || Math.abs(remaining) * devicePixelRatio < 0.4) {
+      window.scrollTo(0, end);
+      return;
+    }
+    window.scrollTo(0, end - remaining);
+    frame = requestAnimationFrame(step);
+  }
+  frame = requestAnimationFrame(step);
+}
+
+function focusSection(target) {
+  if (!target.matches("a, button")) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+}
+
+// Keep modified clicks and file previews as ordinary links.
+document.addEventListener("click", event => {
+  const link = event.target.closest("a[href]");
+  if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey ||
+      event.metaKey || event.shiftKey || event.altKey || link.target || link.hasAttribute("download")) return;
+  if (link.getAttribute("href").startsWith("#")) {
+    const target = document.getElementById(link.hash.slice(1));
+    if (!target || !target.getClientRects().length) return;
+    event.preventDefault();
+    focusSection(target);
+    scrollToSection(target);
+    return;
+  }
+  if (location.protocol === "file:" || !link.matches(".project, #next, .back, header a")) return;
+  event.preventDefault();
+  stopScroll();
+  history.replaceState({ ...history.state, y: scrollY }, "");
+  if (link.matches(".back") && history.state.fromCard) {
+    history.back();
+    return;
+  }
+  const url = new URL(link.href);
+  const destination = url.hash.slice(1);
+  url.hash = "";
+  const expanded = url.searchParams.has("all");
+  if (expanded) url.searchParams.delete("all");
+  history.pushState({fromCard: link.matches(".project"), destination, expanded}, "", url);
+  changePage(link);
+});
+
+history.scrollRestoration = "manual";
+window.addEventListener("popstate", () => changePage());
+
+for (const type of ["wheel", "touchstart", "pointerdown", "keydown", "popstate", "pagehide"]) {
+  window.addEventListener(type, stopScroll, { passive: true });
+}
+
+let pageTransition;
+function changePage(link) {
+  stopScroll();
+  if (dialog.open) dialog.close();
+  document.querySelectorAll("#case video").forEach(video => video.pause());
+  pageTransition?.skipTransition();
+  const previous = current;
+  const slug = new URLSearchParams(location.search).get("project");
+  const index = projects.findIndex(p => p.slug === (slug || previous?.slug));
+  const card = () => cardList.children[index];
+  const source = previous
+    ? (link?.id === "next" ? $("#next img") : $("#case-cover .zoom"))
+    : card()?.querySelector(".cover");
+  const state = history.state || {};
+  const isWork = !slug && state.destination === "work" && index >= 0;
+
+  function update() {
+    render();
+    const destination = current ? $("#case-name") : isWork ? card() :
+      document.getElementById(state.destination) || $("#home");
+    focusSection(destination);
+    if (state.y != null) {
+      window.scrollTo(0, state.y);
+      if (!current && card() && !card().hidden) focusSection(card());
+    } else if (isWork) {
+      card().scrollIntoView({ block: "center" });
+    } else if (state.destination === "about") {
+      destination.scrollIntoView();
+    } else {
+      window.scrollTo(0, 0);
+    }
+    observeContent();
+    updateBar();
+  }
+
+  if (reduceMotion.matches || !document.startViewTransition) {
+    update();
+    return;
+  }
+  const bounds = source?.getBoundingClientRect();
+  const share = bounds && bounds.bottom > 0 && bounds.top < innerHeight &&
+    bounds.width && (!previous || !slug || link?.id === "next") &&
+    !link?.classList.contains("signature") && (!state.destination || isWork);
+  let sharedTarget;
+  if (share) source.style.viewTransitionName = "cover";
+  const transition = document.startViewTransition(async () => {
+    update();
+    if (!share) return;
+    source.style.viewTransitionName = "";
+    const target = current ? $("#case-cover .zoom") : card()?.querySelector(".cover");
+    if (!target) return;
+    sharedTarget = target;
+    target.style.viewTransitionName = "cover";
+    const img = target.querySelector("img");
+    img.loading = "eager";
+    await img.decode().catch(() => {});
+  });
+  pageTransition = transition;
+  transition.finished.finally(() => {
+    if (transition !== pageTransition) return;
+    pageTransition = null;
+    if (source) source.style.viewTransitionName = "";
+    if (sharedTarget) sharedTarget.style.viewTransitionName = "";
+  });
+}
+
+// Reveal content once, leaving initial and restored viewports fully visible.
+const seen = new WeakSet();
+const reveals = "IntersectionObserver" in window && new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    reveals.unobserve(target);
+    seen.add(target);
+    if (reduceMotion.matches || pageTransition || target.matches(":focus-within")) continue;
+    target.animate([
+      { opacity: 0, transform: "translateY(14px)" },
+      { opacity: 1, transform: "translateY(0)" }
+    ], { duration: travel, easing: settle });
+  }
+});
+
+function observeContent() {
+  if (!reveals) return;
+  reveals.disconnect();
+  if (reduceMotion.matches) return;
+  const selector = ".project, .bio > *, .chapter .copy, .chapter figure, .chapter video, .case-end, #contact > h2, .email";
+  document.querySelectorAll(selector).forEach(el => {
+    if (seen.has(el) || !el.getClientRects().length) return;
+    if (el.getBoundingClientRect().top < innerHeight) seen.add(el);
+    else reveals.observe(el);
+  });
+}
+reduceMotion.addEventListener("change", observeContent);
+observeContent();
+
+const bar = $("header");
+let previousDepth;
+function updateBar() {
+  const fraction = Math.max(0, Math.min(1, scrollY / 96));
+  if (fraction === previousDepth) return;
+  previousDepth = fraction;
+  const depth = fraction * fraction * (3 - 2 * fraction);
+  bar.style.setProperty("--depth", depth.toFixed(3));
+}
+window.addEventListener("scroll", updateBar, { passive: true });
+window.addEventListener("pageshow", updateBar);
+updateBar();
