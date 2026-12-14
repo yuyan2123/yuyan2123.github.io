@@ -41,7 +41,9 @@ $(".portrait").alt = profile.name;
 const motionStyle = getComputedStyle(document.documentElement);
 const settle = motionStyle.getPropertyValue("--settle").trim();
 const travel = parseFloat(motionStyle.getPropertyValue("--travel"));
+const disclosureTime = parseFloat(motionStyle.getPropertyValue("--disclosure-time"));
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const mobileLayout = matchMedia("(max-width: 730px), (pointer: coarse)");
 let feedbackTimer;
 
 if (profile.signature) {
@@ -105,14 +107,17 @@ function render() {
   }
 
   const strings = { ...labels[lang], ...profile[lang] };
-  document.documentElement.lang = lang === "en" ? "en" : "zh-Hant";
+  const locale = lang === "en" ? "en" : "zh-Hant";
+  if (document.documentElement.lang !== locale) document.documentElement.lang = locale;
   document.title = profile.name + " — " + strings.role;
   $('meta[name="description"]').content = strings.intro + " " + strings.focus;
   document.querySelectorAll("[data-text]").forEach(el => {
-    el.textContent = strings[el.dataset.text];
+    const text = strings[el.dataset.text];
+    if (el.textContent !== text) el.textContent = text;
   });
   for (const [el, key] of [["nav","nav"],["#lang","language"],["#close","close"],["#copyMail","copy"]]) {
-    $(el).setAttribute("aria-label", strings[key]);
+    const node = $(el);
+    if (node.getAttribute("aria-label") !== strings[key]) node.setAttribute("aria-label", strings[key]);
   }
 
   if (current) {
@@ -149,6 +154,42 @@ $("#lang").onclick = () => {
   window.scrollTo(0, y);
   observeContent();
 };
+
+// WebKit can expose ::details-content without supporting a transition to auto.
+const nativeDisclosure = CSS.supports(
+  "(interpolate-size: allow-keywords) and selector(details::details-content) and (transition-behavior: allow-discrete)"
+);
+if (!nativeDisclosure && Element.prototype.animate) {
+  for (const summary of document.querySelectorAll(".background summary")) {
+    const details = summary.parentElement;
+    let motion;
+    summary.addEventListener("click", event => {
+      if (reduceMotion.matches || event.defaultPrevented) return;
+      event.preventDefault();
+      const opening = !details.open || details.dataset.motion === "closing";
+      // Measure before cancelling so a second tap reverses from the visible height.
+      const from = details.getBoundingClientRect().height;
+      motion?.cancel();
+      details.dataset.motion = opening ? "opening" : "closing";
+      details.open = true;
+      const box = details.getBoundingClientRect();
+      const to = opening ? box.height : summary.getBoundingClientRect().bottom - box.top;
+      const animation = details.animate(
+        { height: [from + "px", to + "px"] },
+        { duration: disclosureTime, easing: settle, fill: "both" }
+      );
+      motion = animation;
+      animation.onfinish = () => {
+        if (motion !== animation) return;
+        details.open = opening;
+        delete details.dataset.motion;
+        animation.cancel();
+        motion = null;
+      };
+    });
+  }
+}
+
 expand.onclick = () => {
   const opening = expand.getAttribute("aria-expanded") !== "true";
   setExpanded(opening);
@@ -262,19 +303,17 @@ for (const type of ["wheel", "touchstart", "pointerdown", "keydown", "popstate",
   window.addEventListener(type, stopScroll, { passive: true });
 }
 
-let pageTransition;
+let pageTransition, mobileMotion;
 function changePage(link) {
   stopScroll();
   if (dialog.open) dialog.close();
   document.querySelectorAll("#case video").forEach(video => video.pause());
   pageTransition?.skipTransition();
+  mobileMotion?.cancel();
   const previous = current;
   const slug = new URLSearchParams(location.search).get("project");
   const index = projects.findIndex(p => p.slug === (slug || previous?.slug));
   const card = () => cardList.children[index];
-  const source = previous
-    ? (link?.id === "next" ? $("#next img") : $("#case-cover .zoom"))
-    : card()?.querySelector(".cover");
   const state = history.state || {};
   const isWork = !slug && state.destination === "work" && index >= 0;
 
@@ -297,10 +336,25 @@ function changePage(link) {
     updateBar();
   }
 
-  if (reduceMotion.matches || !document.startViewTransition) {
+  if (reduceMotion.matches) return update();
+  // Keep the sticky bar live on touch devices. Only move the incoming content,
+  // so WebKit never has to composite snapshots of the bar and the whole page.
+  if (mobileLayout.matches) {
     update();
+    const returningToCard = !current && (state.y != null || isWork);
+    const target = returningToCard ? card()?.querySelector(".cover") : current && !state.y && $(".case-hero");
+    if (target?.animate) {
+      mobileMotion = target.animate(
+        { transform: [returningToCard ? "scale(.985)" : "translateY(14px)", "none"] },
+        { duration: 360, easing: settle }
+      );
+    }
     return;
   }
+  if (!document.startViewTransition) return update();
+  const source = previous
+    ? (link?.id === "next" ? $("#next img") : $("#case-cover .zoom"))
+    : card()?.querySelector(".cover");
   const bounds = source?.getBoundingClientRect();
   const share = bounds && bounds.bottom > 0 && bounds.top < innerHeight &&
     bounds.width && (!previous || !slug || link?.id === "next") &&

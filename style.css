@@ -13,6 +13,7 @@
   --settle: cubic-bezier(.22,.78,.2,1);
   --change: 220ms;
   --travel: 540ms;
+  --disclosure-time: 420ms;
 }
 * { box-sizing: border-box; }
 html { scroll-padding-top: var(--bar); }
@@ -28,6 +29,7 @@ img { display: block; height: auto; }
 a, button { color: inherit; text-decoration: none; transition: color var(--change), background-color var(--change),
     scale 360ms var(--settle), opacity var(--change), box-shadow var(--change); }
 button { font: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
+.project, .back, #next, header a, .background summary { -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 3px solid #0082f2; outline-offset: 5px; }
 :is(body, section)[tabindex="-1"]:focus { outline: none; }
@@ -117,7 +119,6 @@ h2 { font-size: clamp(32px, 2.8vw, 42px); line-height: 1.24; letter-spacing: -.0
 .caption strong { display: block; font-weight: 640; font-size: clamp(18px, 1.6vw, 23px); letter-spacing: -.035em; }
 .caption span { font-size: 15px; color: var(--muted); }
 .see { display: flex; flex-shrink: 0; gap: 2px; align-items: center; color: var(--blue); font-size: 14px; }
-.project:hover .see span { text-decoration: underline; text-underline-offset: .2em; }
 @media (min-width: 731px) and (max-width: 1070px) { .see span { display: none; } .see svg { font-size: 20px; } }
 
 #about { background: #f5f5f7; }
@@ -298,11 +299,6 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
 }
 ::view-transition-group(navigation) { z-index: 2; }
 ::view-transition-image-pair(cover) { overflow: clip; border-radius: 20px; }
-@media (max-width: 730px) {
-  ::view-transition-image-pair(cover) { animation: round-corners var(--travel) var(--settle) both; }
-  :root:has(#portfolio[hidden])::view-transition-image-pair(cover) { animation-direction: reverse; }
-}
-@keyframes round-corners { from { border-radius: 0; } to { border-radius: 16px; } }
 ::view-transition-old(cover), ::view-transition-new(cover) {
   height: 100%;
   object-fit: cover;
@@ -375,6 +371,7 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
 /* Press quickly, release to rest. Use a separate scale from layout transforms. */
 @media (hover: hover) and (pointer: fine) {
   .project:hover img { transform: scale(1.035); }
+  .project:hover .see span { text-decoration: underline; text-underline-offset: .2em; }
   .pill:hover { scale: 1.025; }
   .link:hover svg, .project:hover .see svg, #next:hover svg { translate: 3px 0; }
   .back:hover svg { translate: -3px 0; }
@@ -436,6 +433,7 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
 details { border-top: 1px solid #d2d2d7; }
 summary {
   position: relative;
+  touch-action: manipulation;
   font-size: clamp(18px,1.52vw,22px);
   padding-block: 1.05em;
   font-weight: 590;
@@ -452,7 +450,8 @@ summary::before, summary::after {
   transition: transform 320ms var(--settle);
 }
 summary::after { transform: rotate(90deg); }
-details[open] summary::after { transform: rotate(0deg); }
+details[open]:not([data-motion="closing"]) summary::after { transform: rotate(0deg); }
+.background details[data-motion] { overflow: hidden; }
 .background details > div { max-width: 750px; padding: 0 0 34px; }
 .background h3 { font-size: 1.05em; letter-spacing: -.02em; margin: 0; font-weight: 600; }
 .background p { color: #525255; margin-top: .5em; line-height: 1.8; text-wrap: pretty; }
@@ -579,11 +578,11 @@ footer .credits-link { font-size: 13px; }
   .details button { min-height: 40px; }
 }
 
-@supports (interpolate-size: allow-keywords) {
+@supports (interpolate-size: allow-keywords) and selector(details::details-content) and (transition-behavior: allow-discrete) {
   .background details { interpolate-size: allow-keywords; }
   .background details::details-content {
     block-size: 0; overflow: clip;
-    transition: block-size 420ms var(--settle), content-visibility 420ms allow-discrete;
+    transition: block-size var(--disclosure-time) var(--settle), content-visibility var(--disclosure-time) allow-discrete;
   }
   .background details[open]::details-content { block-size: auto; }
 }
