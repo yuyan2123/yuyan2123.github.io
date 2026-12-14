@@ -267,6 +267,13 @@ function focusSection(target) {
   target.focus({ preventScroll: true });
 }
 
+// Safari can match :focus-visible on the card we restore after a tap.
+// Keep focus in place and restore the ring as soon as a keyboard is used.
+document.addEventListener("pointerdown", event => {
+  cardList.classList.toggle("touch-return", event.pointerType === "touch");
+}, { passive: true });
+document.addEventListener("keydown", () => cardList.classList.remove("touch-return"));
+
 // Keep modified clicks and file previews as ordinary links.
 document.addEventListener("click", event => {
   const link = event.target.closest("a[href]");
@@ -324,20 +331,59 @@ function fadePage(page, source) {
   };
 }
 
-function moveCover(cover, from, radius) {
-  if (!cover.offsetWidth) return;
-  cover.classList.add("moving-cover");
-  const to = cover.getBoundingClientRect();
-  const scale = from.width / to.width;
-  const start = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${scale})`;
-  // Scale the whole button so the course display stays aligned with its photo.
-  const motion = cover.animate([
-    { transform: start, borderRadius: radius / scale + "px" },
-    { transform: "none", borderRadius: getComputedStyle(cover).borderTopLeftRadius }
-  ], { duration: travel, easing: settle });
-  motion.onfinish = motion.oncancel = () => cover.classList.remove("moving-cover");
-  return motion;
+// A scroll jump can leave WebKit's new page unpainted for a frame or two.
+// Paint one fixed copy before the jump and keep it until the destination paints.
+const painted = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+let movingCover;
+
+function stopCover() {
+  if (!movingCover) return;
+  movingCover.motion?.cancel();
+  movingCover.target?.classList.remove("receiving-cover");
+  movingCover.layer.remove();
+  movingCover = null;
 }
+
+async function moveCover(source, from, radius, swap, reuse) {
+  const layer = reuse || document.createElement("span");
+  const move = { layer };
+  movingCover = move;
+  if (!reuse) {
+    layer.className = "cover moving-cover";
+    layer.setAttribute("aria-hidden", "true");
+    const img = (source.querySelector("img") || source).cloneNode();
+    img.loading = "eager";
+    layer.append(img);
+    await img.decode().catch(() => {});
+    if (move !== movingCover) return;
+  }
+  layer.style.width = from.width + "px";
+  const position = rect => `translate3d(${rect.left}px, ${rect.top}px, 0) scale(${rect.width / from.width})`;
+  const start = { transform: position(from), borderRadius: radius + "px" };
+  Object.assign(layer.style, start);
+  document.body.append(layer);
+  if (!reuse) await painted();
+  if (move !== movingCover) return;
+  const target = swap();
+  if (!target?.offsetWidth) return stopCover();
+  move.target = target;
+  move.scrollY = scrollY;
+  target.classList.add("receiving-cover");
+  const to = target.getBoundingClientRect();
+  const endRadius = parseFloat(getComputedStyle(target).borderTopLeftRadius);
+  move.motion = layer.animate([
+    start, { transform: position(to), borderRadius: endRadius * from.width / to.width + "px" }
+  ], { duration: travel, easing: settle, fill: "both" });
+  await move.motion.finished.catch(() => {});
+  if (move !== movingCover) return;
+  target.classList.remove("receiving-cover");
+  await painted();
+  if (move === movingCover) stopCover();
+}
+
+window.addEventListener("scroll", () => {
+  if (movingCover?.target && movingCover.scrollY !== scrollY) stopCover();
+}, { passive: true });
 
 let pageTransition, mobileMotion;
 function changePage(link) {
@@ -372,12 +418,18 @@ function changePage(link) {
     updateBar();
   }
 
-  if (reduceMotion.matches || !mobileLayout.matches) mobileMotion?.cancel();
-  if (reduceMotion.matches) return update();
   const source = previous
     ? (link?.id === "next" ? $("#next img") : $("#case-cover .zoom"))
     : card()?.querySelector(".cover");
-  const bounds = source?.getBoundingClientRect();
+  // Reverse from the current frame if Back interrupts the opening animation.
+  const reuse = source && movingCover?.target === source ? movingCover.layer : null;
+  const visibleSource = reuse || source;
+  const bounds = visibleSource?.getBoundingClientRect();
+  const radius = bounds?.width && parseFloat(getComputedStyle(visibleSource).borderTopLeftRadius)
+    * bounds.width / visibleSource.offsetWidth;
+  stopCover();
+  mobileMotion?.cancel();
+  if (reduceMotion.matches) return update();
   const share = bounds && bounds.bottom > 0 && bounds.top < innerHeight &&
     bounds.width && (!previous || !slug || link?.id === "next") &&
     !link?.classList.contains("signature") && (!state.destination || isWork);
@@ -386,16 +438,14 @@ function changePage(link) {
   if (mobileLayout.matches) {
     if (!Element.prototype.animate) return update();
     const listChange = index >= 0 && (slug ? !previous : previous && (isWork || state.y != null));
-    // A quick Back can reverse a cover mid-flight. Measure before cancelling.
-    const radius = share && parseFloat(getComputedStyle(source).borderTopLeftRadius)
-      * bounds.width / source.offsetWidth;
-    mobileMotion?.cancel();
-    if (listChange) fadePage(previous ? $("#case") : $("#portfolio"), share ? source : null);
-    update();
-    const cover = targetCover();
-    if (share && cover) {
-      mobileMotion = moveCover(cover, bounds, radius);
-    } else if ((current && !state.y) || (listChange && cover)) {
+    function swap() {
+      if (listChange) fadePage(previous ? $("#case") : $("#portfolio"), share ? source : null);
+      update();
+      return targetCover();
+    }
+    if (share) return moveCover(source, bounds, radius, swap, reuse);
+    const cover = swap();
+    if ((current && !state.y) || (listChange && cover)) {
       mobileMotion = (current ? $(".case-hero") : cover).animate(
         { opacity: [.5, 1], transform: ["translateY(14px)", "none"] },
         { duration: 360, easing: settle });

@@ -32,6 +32,7 @@ button { font: inherit; padding: 0; border: 0; background: none; cursor: pointer
 .project, .back, #next, header a, .background summary { -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 3px solid #0082f2; outline-offset: 5px; }
+#projects.touch-return .project:focus-visible { outline: none; }
 :is(body, section)[tabindex="-1"]:focus { outline: none; }
 .icons { position: absolute; width: 0; height: 0; }
 svg {
@@ -299,9 +300,22 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
   pointer-events: none;
   background: white;
 }
-.leaving-cover { visibility: hidden; }
-.moving-cover { position: relative; z-index: 2; transform-origin: top left; }
-.zoom.moving-cover::after, .zoom.moving-cover + figcaption {
+.leaving-cover, .receiving-cover { visibility: hidden; }
+.leaving :is(.row, .case-intro) { animation: page-out 100ms ease-in both; }
+#main-content:has(> .leaving) > :not([hidden]) :is(.row, .case-intro) {
+  animation: page-in 120ms 100ms ease-out both;
+}
+.cover.moving-cover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  transform-origin: top left;
+  will-change: transform;
+  pointer-events: none;
+  transition: none;
+}
+.zoom.receiving-cover + figcaption {
   animation: page-in var(--change) 180ms ease-out both;
 }
 
@@ -322,7 +336,8 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
 @keyframes page-in { from { opacity: 0; } }
 
 @media (max-width: 730px), (pointer: coarse) {
-  header .bar { transform: translateZ(0); }
+  header { position: fixed; inset-inline: 0; transform: translateZ(0); }
+  header + main { padding-top: var(--bar); }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
@@ -403,7 +418,7 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
 .circle:active { scale: .9; }
 .project:active .cover { scale: .98; transition-duration: 100ms; }
 .cover, .zoom::after { transition: scale 380ms var(--settle), background-color var(--change); }
-.project .cover.moving-cover { scale: none; transition: none; }
+.project .cover.receiving-cover { scale: none; transition: none; }
 :is(.link, .project, #next) svg { transition: translate 330ms var(--settle), transform 330ms var(--settle); }
 .feature .zoom img { transition: transform 680ms var(--settle); }
 .zoom:active::after { scale: .9; transition-duration: 90ms; }
@@ -606,7 +621,7 @@ footer .credits-link { font-size: 13px; }
 }
 
 /* The registration display uses the supplied artwork at the monitor's four corners. */
-.cover:has(> img[src$="course-selection.webp"]),
+.project .cover:has(> img[src$="course-selection.webp"]),
 .zoom:has(> img[src$="course-selection.webp"]) { position: relative; isolation: isolate; }
 .cover img[src$="course-selection.webp"],
 #case-cover img[src$="course-selection.webp"],
