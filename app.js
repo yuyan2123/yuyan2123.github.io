@@ -303,13 +303,29 @@ for (const type of ["wheel", "touchstart", "pointerdown", "keydown", "popstate",
   window.addEventListener(type, stopScroll, { passive: true });
 }
 
-let pageTransition, mobileMotion;
+function expandCover(from, radius) {
+  const cover = $("#case-cover .zoom");
+  const to = cover.getBoundingClientRect();
+  const scale = from.width / to.width;
+  const start = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${scale})`;
+  // Scale the whole button so the course display stays aligned with its photo.
+  cover.classList.add("expanding");
+  const motion = cover.animate([
+    { transform: start, borderRadius: radius / scale + "px" },
+    { transform: "none", borderRadius: getComputedStyle(cover).borderTopLeftRadius }
+  ], { duration: travel, easing: settle });
+  motion.onfinish = motion.oncancel = () => cover.classList.remove("expanding");
+  return motion;
+}
+
+let pageTransition, mobileMotion, coverMotion;
 function changePage(link) {
   stopScroll();
   if (dialog.open) dialog.close();
   document.querySelectorAll("#case video").forEach(video => video.pause());
   pageTransition?.skipTransition();
   mobileMotion?.cancel();
+  coverMotion?.cancel();
   const previous = current;
   const slug = new URLSearchParams(location.search).get("project");
   const index = projects.findIndex(p => p.slug === (slug || previous?.slug));
@@ -337,21 +353,6 @@ function changePage(link) {
   }
 
   if (reduceMotion.matches) return update();
-  // Keep the sticky bar live on touch devices. Only move the incoming content,
-  // so WebKit never has to composite snapshots of the bar and the whole page.
-  if (mobileLayout.matches) {
-    update();
-    const returningToCard = !current && (state.y != null || isWork);
-    const target = returningToCard ? card()?.querySelector(".cover") : current && !state.y && $(".case-hero");
-    if (target?.animate) {
-      mobileMotion = target.animate(
-        { transform: [returningToCard ? "scale(.985)" : "translateY(14px)", "none"] },
-        { duration: 360, easing: settle }
-      );
-    }
-    return;
-  }
-  if (!document.startViewTransition) return update();
   const source = previous
     ? (link?.id === "next" ? $("#next img") : $("#case-cover .zoom"))
     : card()?.querySelector(".cover");
@@ -359,6 +360,27 @@ function changePage(link) {
   const share = bounds && bounds.bottom > 0 && bounds.top < innerHeight &&
     bounds.width && (!previous || !slug || link?.id === "next") &&
     !link?.classList.contains("signature") && (!state.destination || isWork);
+
+  // Move the actual cover on touch devices, leaving the sticky bar live in WebKit.
+  if (mobileLayout.matches) {
+    const fromCover = share && slug && !state.y;
+    const radius = fromCover && parseFloat(getComputedStyle(source).borderTopLeftRadius);
+    update();
+    if (!Element.prototype.animate) return;
+    if (current && !state.y) {
+      const intro = fromCover ? $(".case-intro") : $(".case-hero");
+      mobileMotion = intro.animate(
+        { transform: ["translateY(14px)", "none"] }, { duration: 360, easing: settle }
+      );
+      if (fromCover) coverMotion = expandCover(bounds, radius);
+    } else if (!current && (state.y != null || isWork) && card()) {
+      mobileMotion = card().querySelector(".cover").animate(
+        { transform: ["scale(.985)", "none"] }, { duration: 360, easing: settle }
+      );
+    }
+    return;
+  }
+  if (!document.startViewTransition) return update();
   let sharedTarget;
   if (share) source.style.viewTransitionName = "cover";
   const transition = document.startViewTransition(async () => {

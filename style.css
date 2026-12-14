@@ -291,6 +291,10 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
 
 /* Give the cover a continuous surface as the surrounding page changes. */
 #case-name:focus { outline: none; }
+.zoom.expanding { transform-origin: top left; }
+.zoom.expanding::after, .zoom.expanding + figcaption {
+  animation: page-in var(--change) 180ms ease-out both;
+}
 
 ::view-transition-group(cover) {
   z-index: 1;
