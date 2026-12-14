@@ -40,6 +40,7 @@ $("#intro").textContent = profile.greeting;
 $(".portrait").alt = profile.name;
 const motionStyle = getComputedStyle(document.documentElement);
 const settle = motionStyle.getPropertyValue("--settle").trim();
+const changeTime = parseFloat(motionStyle.getPropertyValue("--change"));
 const travel = parseFloat(motionStyle.getPropertyValue("--travel"));
 const disclosureTime = parseFloat(motionStyle.getPropertyValue("--disclosure-time"));
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -303,29 +304,48 @@ for (const type of ["wheel", "touchstart", "pointerdown", "keydown", "popstate",
   window.addEventListener(type, stopScroll, { passive: true });
 }
 
-function expandCover(from, radius) {
-  const cover = $("#case-cover .zoom");
+// Keep the outgoing content at its viewport position while the other page
+// restores its scroll offset. The header stays live above both layers.
+let clearExit;
+function fadePage(page, source) {
+  page.style.top = page.getBoundingClientRect().top + "px";
+  page.inert = true;
+  page.classList.add("leaving");
+  source?.classList.add("leaving-cover");
+  const fade = page.animate({ opacity: [1, 0] }, { duration: changeTime, easing: "ease-out", fill: "both" });
+  clearExit = fade.onfinish = () => {
+    fade.onfinish = null;
+    fade.cancel();
+    page.inert = false;
+    page.classList.remove("leaving");
+    page.style.removeProperty("top");
+    source?.classList.remove("leaving-cover");
+    clearExit = null;
+  };
+}
+
+function moveCover(cover, from, radius) {
+  if (!cover.offsetWidth) return;
+  cover.classList.add("moving-cover");
   const to = cover.getBoundingClientRect();
   const scale = from.width / to.width;
   const start = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${scale})`;
   // Scale the whole button so the course display stays aligned with its photo.
-  cover.classList.add("expanding");
   const motion = cover.animate([
     { transform: start, borderRadius: radius / scale + "px" },
     { transform: "none", borderRadius: getComputedStyle(cover).borderTopLeftRadius }
   ], { duration: travel, easing: settle });
-  motion.onfinish = motion.oncancel = () => cover.classList.remove("expanding");
+  motion.onfinish = motion.oncancel = () => cover.classList.remove("moving-cover");
   return motion;
 }
 
-let pageTransition, mobileMotion, coverMotion;
+let pageTransition, mobileMotion;
 function changePage(link) {
   stopScroll();
   if (dialog.open) dialog.close();
   document.querySelectorAll("#case video").forEach(video => video.pause());
   pageTransition?.skipTransition();
-  mobileMotion?.cancel();
-  coverMotion?.cancel();
+  clearExit?.();
   const previous = current;
   const slug = new URLSearchParams(location.search).get("project");
   const index = projects.findIndex(p => p.slug === (slug || previous?.slug));
@@ -352,6 +372,7 @@ function changePage(link) {
     updateBar();
   }
 
+  if (reduceMotion.matches || !mobileLayout.matches) mobileMotion?.cancel();
   if (reduceMotion.matches) return update();
   const source = previous
     ? (link?.id === "next" ? $("#next img") : $("#case-cover .zoom"))
@@ -361,22 +382,23 @@ function changePage(link) {
     bounds.width && (!previous || !slug || link?.id === "next") &&
     !link?.classList.contains("signature") && (!state.destination || isWork);
 
-  // Move the actual cover on touch devices, leaving the sticky bar live in WebKit.
+  const targetCover = () => current ? $("#case-cover .zoom") : card()?.querySelector(".cover");
   if (mobileLayout.matches) {
-    const fromCover = share && slug && !state.y;
-    const radius = fromCover && parseFloat(getComputedStyle(source).borderTopLeftRadius);
+    if (!Element.prototype.animate) return update();
+    const listChange = index >= 0 && (slug ? !previous : previous && (isWork || state.y != null));
+    // A quick Back can reverse a cover mid-flight. Measure before cancelling.
+    const radius = share && parseFloat(getComputedStyle(source).borderTopLeftRadius)
+      * bounds.width / source.offsetWidth;
+    mobileMotion?.cancel();
+    if (listChange) fadePage(previous ? $("#case") : $("#portfolio"), share ? source : null);
     update();
-    if (!Element.prototype.animate) return;
-    if (current && !state.y) {
-      const intro = fromCover ? $(".case-intro") : $(".case-hero");
-      mobileMotion = intro.animate(
-        { transform: ["translateY(14px)", "none"] }, { duration: 360, easing: settle }
-      );
-      if (fromCover) coverMotion = expandCover(bounds, radius);
-    } else if (!current && (state.y != null || isWork) && card()) {
-      mobileMotion = card().querySelector(".cover").animate(
-        { transform: ["scale(.985)", "none"] }, { duration: 360, easing: settle }
-      );
+    const cover = targetCover();
+    if (share && cover) {
+      mobileMotion = moveCover(cover, bounds, radius);
+    } else if ((current && !state.y) || (listChange && cover)) {
+      mobileMotion = (current ? $(".case-hero") : cover).animate(
+        { opacity: [.5, 1], transform: ["translateY(14px)", "none"] },
+        { duration: 360, easing: settle });
     }
     return;
   }
@@ -387,7 +409,7 @@ function changePage(link) {
     update();
     if (!share) return;
     source.style.viewTransitionName = "";
-    const target = current ? $("#case-cover .zoom") : card()?.querySelector(".cover");
+    const target = targetCover();
     if (!target) return;
     sharedTarget = target;
     target.style.viewTransitionName = "cover";

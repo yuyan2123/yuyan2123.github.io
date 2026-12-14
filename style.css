@@ -291,8 +291,17 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
 
 /* Give the cover a continuous surface as the surrounding page changes. */
 #case-name:focus { outline: none; }
-.zoom.expanding { transform-origin: top left; }
-.zoom.expanding::after, .zoom.expanding + figcaption {
+.leaving[hidden] {
+  display: block !important;
+  position: fixed;
+  inset-inline: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: white;
+}
+.leaving-cover { visibility: hidden; }
+.moving-cover { position: relative; z-index: 2; transform-origin: top left; }
+.zoom.moving-cover::after, .zoom.moving-cover + figcaption {
   animation: page-in var(--change) 180ms ease-out both;
 }
 
@@ -311,6 +320,10 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
 ::view-transition-new(root) { animation: page-in .32s .115s ease-out both; }
 @keyframes page-out { to { opacity: 0; } }
 @keyframes page-in { from { opacity: 0; } }
+
+@media (max-width: 730px), (pointer: coarse) {
+  header .bar { transform: translateZ(0); }
+}
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   header { background: white; -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -390,6 +403,7 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
 .circle:active { scale: .9; }
 .project:active .cover { scale: .98; transition-duration: 100ms; }
 .cover, .zoom::after { transition: scale 380ms var(--settle), background-color var(--change); }
+.project .cover.moving-cover { scale: none; transition: none; }
 :is(.link, .project, #next) svg { transition: translate 330ms var(--settle), transform 330ms var(--settle); }
 .feature .zoom img { transition: transform 680ms var(--settle); }
 .zoom:active::after { scale: .9; transition-duration: 90ms; }
