@@ -492,11 +492,14 @@ details[open]:not([data-motion="closing"]) summary::after { transform: rotate(0d
 .background h3 { font-size: 1.05em; letter-spacing: -.02em; margin: 0; font-weight: 600; }
 .background p { color: #525255; margin-top: .5em; line-height: 1.8; text-wrap: pretty; }
 .background p:first-child { margin-top: 0; }
-#history section + section, #tools, .background p + h3 { margin-top: 1.5em; }
+.background p:empty { display: none; }
+#history section + section, .background p + h3 { margin-top: 1.5em; }
 #history span { color: var(--muted); font-size: 15px; display: block; margin-bottom: 4px; }
-#tools { margin-bottom: 0; }
+#tools { margin: 0; }
+.background p:not(:empty) + #tools { margin-top: 1.5em; }
 #tools dt { font-weight: 580; color: var(--ink); font-size: 1em; }
-#tools dd { color: #525255; font-weight: 400; margin-bottom: 1em; }
+#tools dd { color: #525255; font-weight: 400; margin-bottom: 0; }
+#tools dd + dt { margin-top: 1em; }
 #contact p { color: var(--muted); margin: 18px auto 0; text-wrap: balance; }
 #music { margin-top: 14px; }
 #music a, #socials a { width: fit-content; display: flex; gap: .25em; align-items: center; }
@@ -612,15 +615,6 @@ footer .credits-link { font-size: 13px; }
   .course + .details button { padding-inline: clamp(8px, 3vw, 13px); }
   .course + .details button:lang(en) { padding-inline: clamp(5px, 1.85vw, 8px); }
   .details button { min-height: 40px; }
-}
-
-@supports (interpolate-size: allow-keywords) and selector(details::details-content) and (transition-behavior: allow-discrete) {
-  .background details { interpolate-size: allow-keywords; }
-  .background details::details-content {
-    block-size: 0; overflow: clip;
-    transition: block-size var(--disclosure-time) var(--settle), content-visibility var(--disclosure-time) allow-discrete;
-  }
-  .background details[open]::details-content { block-size: auto; }
 }
 
 /* The registration display uses the supplied artwork at the monitor's four corners. */

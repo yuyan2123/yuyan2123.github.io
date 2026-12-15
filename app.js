@@ -165,11 +165,9 @@ $("#lang").onclick = () => {
   observeContent();
 };
 
-// WebKit can expose ::details-content without supporting a transition to auto.
-const nativeDisclosure = CSS.supports(
-  "(interpolate-size: allow-keywords) and selector(details::details-content) and (transition-behavior: allow-discrete)"
-);
-if (!nativeDisclosure && Element.prototype.animate) {
+// Keep details open until the collapse finishes. WebKit can hide its contents
+// immediately even when it reports support for ::details-content transitions.
+if (Element.prototype.animate) {
   for (const summary of document.querySelectorAll(".background summary")) {
     const details = summary.parentElement;
     let motion;
