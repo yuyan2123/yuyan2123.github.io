@@ -487,10 +487,13 @@ function changePage(link) {
 
 // Reveal content once, leaving initial and restored viewports fully visible.
 const seen = new WeakSet();
-const reveals = "IntersectionObserver" in window && new IntersectionObserver(entries => {
+// Safari can show content behind its bottom toolbar before reporting an intersection.
+const revealLead = mobileLayout.matches ? 80 : 0;
+const reveals = "IntersectionObserver" in window && Element.prototype.animate && new IntersectionObserver(entries => {
   for (const { target, isIntersecting } of entries) {
-    if (!isIntersecting) continue;
+    if (!isIntersecting || !target.classList.contains("reveal-pending")) continue;
     reveals.unobserve(target);
+    target.classList.remove("reveal-pending");
     seen.add(target);
     if (reduceMotion.matches || pageTransition || target.matches(":focus-within")) continue;
     target.animate([
@@ -498,17 +501,23 @@ const reveals = "IntersectionObserver" in window && new IntersectionObserver(ent
       { opacity: 1, transform: "translateY(0)" }
     ], { duration: travel, easing: settle });
   }
-});
+}, { rootMargin: `0px 0px ${revealLead}px` });
 
 function observeContent() {
   if (!reveals) return;
   reveals.disconnect();
+  document.querySelectorAll(".reveal-pending").forEach(el => el.classList.remove("reveal-pending"));
   if (reduceMotion.matches) return;
   const selector = ".project, .bio > *, .chapter .copy, .chapter figure, .chapter video, .case-end, #contact > h2, .email";
   document.querySelectorAll(selector).forEach(el => {
     if (seen.has(el) || !el.getClientRects().length) return;
-    if (el.getBoundingClientRect().top < innerHeight) seen.add(el);
-    else reveals.observe(el);
+    if (el.getBoundingClientRect().top < innerHeight + revealLead) {
+      seen.add(el);
+      return;
+    }
+    // Set the starting opacity offscreen, before the browser can paint a visible frame.
+    el.classList.add("reveal-pending");
+    reveals.observe(el);
   });
 }
 reduceMotion.addEventListener("change", observeContent);
