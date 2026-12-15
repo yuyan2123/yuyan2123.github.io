@@ -160,13 +160,24 @@
   </footer>
 
   <dialog id="gallery" aria-labelledby="legend">
-    <button class="circle" id="close" autofocus><svg aria-hidden="true"><use href="#cross"/></svg></button>
-    <div class="viewer">
-      <button id="magnify" aria-pressed="false"><img id="photo" alt=""></button>
+    <button class="circle" id="close"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+    <div class="viewer-frame">
+      <div class="slide-track">
+        <div class="viewer">
+          <button id="magnify" aria-pressed="false"><img id="photo" alt="" draggable="false"></button>
+        </div>
+        <div class="slide-side" aria-hidden="true" hidden>
+          <span class="slide-photo"><img alt="" draggable="false"></span>
+        </div>
+      </div>
+      <div class="scroll-indicators" aria-hidden="true"></div>
     </div>
     <div class="gallery-bar">
       <button class="circle" id="prev-img"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
-      <div aria-live="polite"><p id="legend"></p><span id="count"></span></div>
+      <div>
+        <div aria-live="polite"><p id="legend"></p><span id="count"></span></div>
+        <div id="page-control" role="group"></div>
+      </div>
       <button class="circle" id="next-img"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
     </div>
   </dialog>
