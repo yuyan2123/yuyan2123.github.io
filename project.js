@@ -393,6 +393,10 @@ function setupGallery() {
   const magnifier = $("#magnify");
   const photo = $("#photo");
   const indicators = $(".scroll-indicators");
+  // iPadOS can identify itself as Macintosh in desktop browsing mode.
+  const nativeScroll = /\b(iPhone|iPad|iPod|Macintosh)\b/.test(navigator.userAgent);
+  viewer.classList.toggle("native-scroll", nativeScroll);
+  indicators.hidden = nativeScroll;
   const isZoomed = () => magnifier.getAttribute("aria-pressed") === "true";
   photo.onload = () => magnifier.style.setProperty("--ratio", photo.naturalWidth / photo.naturalHeight);
 
@@ -452,7 +456,7 @@ function setupGallery() {
     indicators.style.setProperty(offset, 100 * start / length + "%");
   }
   function updateIndicators() {
-    if (!isZoomed() || !indicators.offsetWidth) return;
+    if (nativeScroll || !isZoomed() || !indicators.offsetWidth) return;
     const { clientWidth, clientHeight, scrollWidth, scrollHeight, scrollLeft, scrollTop } = viewer;
     if (!clientWidth || !clientHeight) return;
     indicators.classList.toggle("both-axes", scrollWidth > clientWidth && scrollHeight > clientHeight);
@@ -462,7 +466,7 @@ function setupGallery() {
     clearTimeout(fadeTimer);
     if (!drag && !frame) fadeTimer = setTimeout(() => indicators.classList.remove("visible"), 400);
   }
-  viewer.onscroll = () => { if (!xAxis) updateIndicators(); };
+  if (!nativeScroll) viewer.onscroll = () => { if (!xAxis) updateIndicators(); };
 
   stopPan = () => {
     cancelAnimationFrame(frame);
@@ -514,7 +518,7 @@ function setupGallery() {
   }
 
   // Smooth discrete wheel steps, preserving the requested travel and browser zoom.
-  viewer.addEventListener("wheel", event => {
+  function smoothWheel(event) {
     if (!isZoomed() || event.ctrlKey || reduceMotion.matches || !event.cancelable) return;
     event.preventDefault();
     if (drag) return;
@@ -527,7 +531,8 @@ function setupGallery() {
     }
     xAxis.speed += (horizontal ? event.deltaY : event.deltaX) * unit / wheelDecay;
     yAxis.speed += (horizontal ? 0 : event.deltaY) * unit / wheelDecay;
-  }, { passive: false });
+  }
+  if (!nativeScroll) viewer.addEventListener("wheel", smoothWheel, { passive: false });
 
   let suppressClick = false;
   magnifier.onpointerdown = event => {
@@ -557,6 +562,8 @@ function setupGallery() {
       $(".slide-track").style.transform = slidePosition(Math.max(-distance, Math.min(distance, -dx)));
       return;
     }
+    // Keep touch taps on pointerup, but let the browser pan the zoomed image.
+    if (nativeScroll && event.pointerType === "touch") return;
     if (!xAxis) beginPan();
     const dt = Math.max(4, event.timeStamp - drag.time);
     xAxis.move(dx - drag.dx, dt);
