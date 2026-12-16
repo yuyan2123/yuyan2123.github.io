@@ -688,32 +688,3 @@ footer .credits-link { font-size: 13px; }
   .course + .details button:lang(en) { padding-inline: clamp(5px, 1.85vw, 8px); }
   .details button { min-height: 40px; }
 }
-
-/* The registration display uses the supplied artwork at the monitor's four corners. */
-.project .cover:has(> img[src$="course-selection.webp"]),
-.zoom:has(> img[src$="course-selection.webp"]) { position: relative; isolation: isolate; }
-.cover img[src$="course-selection.webp"],
-#case-cover img[src$="course-selection.webp"],
-#next img[src$="course-selection.webp"] { aspect-ratio: 1671 / 941; }
-:is(.cover, .zoom, #magnify, .slide-photo):has(> img[src$="course-selection.webp"])::before {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-  inset: 0;
-  margin: auto;
-  z-index: 1;
-  background: url("assets/course-display.webp") center / 100% 100% no-repeat;
-  clip-path: polygon(9.15% 10.53%, 54.11% 14.83%, 55.3% 64.1%, 10.74% 72.98%);
-  transition: transform var(--travel) var(--settle);
-}
-:is(#magnify, .slide-photo):has(> img[src$="course-selection.webp"]) { container-type: size; }
-:is(#magnify, .slide-photo):has(> img[src$="course-selection.webp"])::before {
-  width: min(100cqw, 177.577cqh);
-  height: min(100cqh, 56.314cqw);
-}
-@supports not (container-type: size) {
-  :is(#magnify, .slide-photo):has(> img[src$="course-selection.webp"])::before { display: none; }
-}
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .project:hover .cover:has(> img[src$="course-selection.webp"])::before { transform: scale(1.035); }
-}

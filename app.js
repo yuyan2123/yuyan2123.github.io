@@ -138,13 +138,6 @@ function render() {
       card.href = projectLink(project);
       cardList.append(card);
       if (i >= 3) image.decode().catch(() => {});
-      // The monitor overlay is a CSS background and won't load on a hidden card.
-      if (project.slug === "course-grabber") {
-        const display = new Image();
-        display.fetchPriority = "low";
-        display.src = "assets/course-display.webp";
-        display.decode().catch(() => {});
-      }
     }
     card.querySelector("strong").textContent = project[lang].name;
     card.querySelector(".caption span").textContent = project[lang].type;
