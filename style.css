@@ -359,10 +359,11 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
   .copy h2 { font-size: clamp(24px, 6.5vw, 30px); }
   .copy p { margin-top: 13px; }
   .zoom:after { bottom: 10px; right: 10px; width: 31px; height: 31px; }
-  .case-end { font-size: 14px; padding-block: 22px; }
-  #next { gap: 8px; }
-  #next strong { font-size: clamp(14px, 4.35vw, 21px); }
-  #next img { display: none; }
+  .case-end { gap: 12px; font-size: 14px; padding-block: 22px; }
+  .case-end .back { flex: none; }
+  #next { min-width: 0; gap: 8px; }
+  #next strong { font-size: clamp(14px, 4.1vw, 21px); line-height: 1.35; text-wrap: balance; }
+  #next img { flex: none; width: clamp(52px, 16.4vw, 88px); border-radius: 8px; }
   #next span span { font-size: 12px; }
   .gallery-bar { gap: 12px; font-size: 14px; }
 }
@@ -420,6 +421,22 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
 @media (max-width: 730px), (pointer: coarse) {
   header { position: fixed; inset-inline: 0; transform: translateZ(0); }
   header + main { padding-top: var(--bar); }
+  /* WebKit can briefly expose the live page or drop the incoming snapshot
+     after scrolling to the top. Keep the cover and navigation opaque. */
+  ::view-transition { background: white; }
+  ::view-transition-image-pair(cover) {
+    background: var(--cover-image, none) center / cover no-repeat;
+    animation: cover-corners var(--travel) var(--settle) both;
+  }
+  /* Let the browser crossfade both snapshots with the desktop timing.
+     The backing image is already opaque, so additive blending would flash. */
+  ::view-transition-old(cover), ::view-transition-new(cover),
+  ::view-transition-new(navigation) { mix-blend-mode: normal !important; }
+  ::view-transition-old(navigation) { animation: none; mix-blend-mode: normal; }
+}
+@keyframes cover-corners {
+  from { border-radius: var(--cover-from); }
+  to { border-radius: var(--cover-to); }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
@@ -590,8 +607,6 @@ footer .credits-link { font-size: 13px; }
   #case #case-cover figcaption { margin-right: 6vw; }
   #history section + section { margin-top: 22px; }
   #music a span { flex-basis: 100%; margin: 0; }
-  #next { max-width: 59%; }
-  #next strong { text-wrap: balance; }
   footer > div { gap: 16px; }
   :lang(en) .hello p { font-size: clamp(14px, 3.76vw, 18px); text-wrap: balance; }
 }

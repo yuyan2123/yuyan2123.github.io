@@ -289,6 +289,8 @@ document.addEventListener("click", event => {
   }
   if (location.protocol === "file:" || !link.matches(".project, #next, .back, header a")) return;
   event.preventDefault();
+  // A second tap can land before the pending project replaces this link.
+  if (link.id === "next" && link.href === location.href) return;
   stopScroll();
   history.replaceState({ ...history.state, y: scrollY }, "");
   if (link.matches(".back") && history.state.fromCard) {
@@ -357,8 +359,14 @@ async function moveCover(source, from, radius, swap, reuse) {
     const img = (source.querySelector("img") || source).cloneNode();
     img.loading = "eager";
     layer.append(img);
-    await img.decode().catch(() => {});
+    await coverReady(img);
     if (move !== movingCover) return;
+    if (!img.naturalWidth) {
+      stopCover();
+      const cover = swap();
+      if (cover) coverReady(cover.querySelector("img"));
+      return;
+    }
   }
   layer.style.width = from.width + "px";
   const position = rect => `translate3d(${rect.left}px, ${rect.top}px, 0) scale(${rect.width / from.width})`;
@@ -391,7 +399,7 @@ async function moveCover(source, from, radius, swap, reuse) {
   for (const fade of fades) fade.play();
   move.motion = layer.animate([
     start, { transform: position(to), borderRadius: endRadius * from.width / to.width + "px" }
-  ], { duration: travel, easing: "cubic-bezier(.3,.15,.2,1)", fill: "both" });
+  ], { duration: travel, easing: settle, fill: "both" });
   await move.motion.finished.catch(() => {});
   if (move !== movingCover) return;
   target.classList.remove("receiving-cover");
@@ -403,7 +411,23 @@ window.addEventListener("scroll", () => {
   if (movingCover?.target && movingCover.scrollY !== scrollY) stopCover();
 }, { passive: true });
 
+// Keep the old view visible during decode, but don't stall navigation on a slow connection.
+async function coverReady(img) {
+  let timer;
+  const timeout = new Promise(resolve => { timer = setTimeout(resolve, 600); });
+  await Promise.race([img.decode?.().catch(() => {}), timeout]);
+  clearTimeout(timer);
+  if (!img.complete) {
+    img.addEventListener("load", () => {
+      if (img.isConnected && !reduceMotion.matches) {
+        img.animate?.({ opacity: [0, 1] }, { duration: changeTime, easing: "ease-out" });
+      }
+    }, { once: true });
+  }
+}
+
 let pageTransition, mobileMotion;
+
 function changePage(link) {
   stopScroll();
   if (dialog.open) dialog.close();
@@ -447,14 +471,16 @@ function changePage(link) {
     * bounds.width / visibleSource.offsetWidth;
   stopCover();
   mobileMotion?.cancel();
+  mobileMotion = null;
   if (reduceMotion.matches) return update();
   const share = bounds && bounds.bottom > 0 && bounds.top < innerHeight &&
     bounds.width && (!previous || !slug || link?.id === "next") &&
     !link?.classList.contains("signature") && (!state.destination || isWork);
 
   const targetCover = () => current ? $("#case-cover .zoom") : card()?.querySelector(".cover");
-  if (mobileLayout.matches) {
-    if (!Element.prototype.animate) return update();
+  // Use the same shared cover and page timings on phones and desktops.
+  if (!document.startViewTransition) {
+    if (!mobileLayout.matches || !Element.prototype.animate) return update();
     const listChange = index >= 0 && (slug ? !previous : previous && (isWork || state.y != null));
     function swap() {
       if (listChange) fadePage(previous ? $("#case") : $("#portfolio"), share ? source : null);
@@ -470,11 +496,23 @@ function changePage(link) {
     }
     return;
   }
-  if (!document.startViewTransition) return update();
   let sharedTarget;
+  const rootStyle = document.documentElement.style;
+  // Stacked cards can still be appearing when the user taps a project.
+  // Capture them in place so only the chosen cover moves during the page change.
+  const revealsInFlight = [];
+  if (mobileLayout.matches && !previous && slug && reveals) {
+    reveals.disconnect();
+    for (const animation of $("#portfolio").getAnimations({ subtree: true })) {
+      if (animation.id !== "reveal") continue;
+      animation.pause();
+      revealsInFlight.push(animation);
+    }
+  }
   if (share) source.style.viewTransitionName = "cover";
   const transition = document.startViewTransition(async () => {
     update();
+    for (const animation of revealsInFlight) animation.cancel();
     if (!share) return;
     source.style.viewTransitionName = "";
     const target = targetCover();
@@ -483,7 +521,13 @@ function changePage(link) {
     target.style.viewTransitionName = "cover";
     const img = target.querySelector("img");
     img.loading = "eager";
-    await img.decode().catch(() => {});
+    await coverReady(img);
+    // Keep the full-resolution image underneath WebKit's moving snapshots.
+    if (mobileLayout.matches && pageTransition === transition) {
+      if (img.complete && img.naturalWidth) rootStyle.setProperty("--cover-image", `url("${img.src}")`);
+      rootStyle.setProperty("--cover-from", radius + "px");
+      rootStyle.setProperty("--cover-to", getComputedStyle(target).borderTopLeftRadius);
+    }
   });
   pageTransition = transition;
   transition.finished.finally(() => {
@@ -491,6 +535,7 @@ function changePage(link) {
     pageTransition = null;
     if (source) source.style.viewTransitionName = "";
     if (sharedTarget) sharedTarget.style.viewTransitionName = "";
+    for (const property of ["--cover-image", "--cover-from", "--cover-to"]) rootStyle.removeProperty(property);
   });
 }
 
@@ -508,7 +553,7 @@ const reveals = "IntersectionObserver" in window && Element.prototype.animate &&
     target.animate([
       { opacity: 0, transform: "translateY(14px)" },
       { opacity: 1, transform: "translateY(0)" }
-    ], { duration: travel, easing: settle });
+    ], { id: "reveal", duration: travel, easing: settle });
   }
 }, { rootMargin: `0px 0px ${revealLead}px` });
 

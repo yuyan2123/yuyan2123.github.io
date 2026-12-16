@@ -18,7 +18,10 @@ function picture(src, caption, isCover = false, size = {}) {
   button.className = "zoom";
   button.setAttribute("aria-haspopup", "dialog");
   button.setAttribute("aria-label", labels[lang].view + " · " + caption);
-  const img = new Image();
+  // Reuse the Next thumbnail, including its decoded image, as the new cover.
+  const thumb = isCover && $("#next img");
+  const reuse = thumb && thumb.getAttribute("src") === src && (!thumb.complete || thumb.naturalWidth);
+  const img = reuse ? thumb : new Image();
   img.alt = caption;
   // Reserve space so a lazy image doesn't move the contact anchor during a scroll.
   if (size.width && size.height) {
@@ -26,7 +29,13 @@ function picture(src, caption, isCover = false, size = {}) {
     img.height = size.height;
   }
   if (!isCover) img.loading = "lazy";
-  img.src = src;
+  if (reuse) {
+    const replacement = new Image(140, 105);
+    replacement.alt = "";
+    img.replaceWith(replacement);
+  } else {
+    img.src = src;
+  }
   button.append(img);
   button.onclick = () => showSlide(index);
   figure.append(button);
@@ -314,7 +323,11 @@ function renderProject(project, strings) {
   const next = projects[(projects.indexOf(project) + 1) % projects.length];
   $("#next").hidden = projects.length < 2;
   $("#next").href = projectLink(next);
-  $("#next img").src = next.image;
+  const thumb = $("#next img");
+  if (thumb.getAttribute("src") !== next.image) {
+    thumb.src = next.image;
+    if (mobileLayout.matches) thumb.decode?.().catch(() => {});
+  }
   $("#next strong").textContent = next[lang].name;
 }
 
