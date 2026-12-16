@@ -326,7 +326,9 @@ function fadePage(page, source) {
   page.inert = true;
   page.classList.add("leaving");
   source?.classList.add("leaving-cover");
-  const fade = page.animate({ opacity: [1, 0] }, { duration: changeTime, easing: "ease-out", fill: "both" });
+  const fade = page.animate({ opacity: [1, 0] }, {
+    id: "page-out", duration: changeTime, easing: "linear", fill: "both"
+  });
   clearExit = fade.onfinish = () => {
     fade.onfinish = null;
     fade.cancel();
@@ -345,6 +347,7 @@ let movingCover;
 
 function stopCover() {
   if (!movingCover) return;
+  clearExit?.();
   movingCover.motion?.cancel();
   movingCover.target?.classList.remove("receiving-cover");
   movingCover.layer.remove();
@@ -372,15 +375,30 @@ async function moveCover(source, from, radius, swap, reuse) {
   if (!reuse) await painted();
   if (move !== movingCover) return;
   const target = swap();
-  if (!target?.offsetWidth) return stopCover();
+  if (!target) return stopCover();
   move.target = target;
   move.scrollY = scrollY;
   target.classList.add("receiving-cover");
+
+  // WebKit can count layout and scroll restoration against the first animation
+  // frame. Hold only the page fades until the new layout has had time to paint.
+  const fades = $("#main-content").getAnimations({ subtree: true }).filter(({ animationName, id }) =>
+    animationName === "page-in" || animationName === "page-out" || id === "page-out"
+  );
+  for (const fade of fades) {
+    fade.pause();
+    fade.currentTime = 0;
+  }
+  await painted();
+  if (move !== movingCover) return;
+
   const to = target.getBoundingClientRect();
+  if (!to.width) return stopCover(); // A language change can replace the target.
   const endRadius = parseFloat(getComputedStyle(target).borderTopLeftRadius);
+  for (const fade of fades) fade.play();
   move.motion = layer.animate([
     start, { transform: position(to), borderRadius: endRadius * from.width / to.width + "px" }
-  ], { duration: travel, easing: settle, fill: "both" });
+  ], { duration: travel, easing: "cubic-bezier(.3,.15,.2,1)", fill: "both" });
   await move.motion.finished.catch(() => {});
   if (move !== movingCover) return;
   target.classList.remove("receiving-cover");

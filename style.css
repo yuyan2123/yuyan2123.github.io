@@ -375,8 +375,8 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
   background: white;
 }
 .leaving-cover, .receiving-cover { visibility: hidden; }
-.leaving :is(.row, .case-intro) { animation: page-out 100ms ease-in both; }
-#main-content:has(> .leaving) > :not([hidden]) :is(.row, .case-intro) {
+.leaving :is(.case-tools, #work > .row) { animation: page-out 100ms ease-in both; }
+#main-content:has(> .leaving) > :not([hidden]) :is(.case-tools, #work > .row) {
   animation: page-in 120ms 100ms ease-out both;
 }
 .cover.moving-cover, .preview-surface {
