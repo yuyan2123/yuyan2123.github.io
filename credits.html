@@ -1,18 +1,23 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YanHeng</title>
+  <script src="language.js"></script>
+  <script>
+    document.title = (document.documentElement.lang === "en" ? "Image credits" : "影像來源") + " — YanHeng";
+  </script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NTSQLZP8"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
   </script>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>影像來源 · Image credits — YanHeng</title>
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <style>
+    html[lang="zh-Hant"] [lang="en"], html[lang="en"] [lang="zh-Hant"] { display: none; }
     main.wrap { max-width: 680px; padding: 40px 0 70px; }
     h1 { margin: 42px 0 0; font-size: clamp(38px,6vw,58px); }
     h2 { font-size: 22px; margin: 34px 0 10px; }
@@ -27,22 +32,22 @@
 <body>
   <main class="wrap">
     <a href="index.html"><img src="assets/signature.svg" width="110" height="37" alt="YanHeng"></a>
-    <h1>影像來源</h1>
-    <p lang="en">Image credits</p>
-    <h2>人像與專案圖</h2>
-    <p>黑白肖像和選課情境圖由 AI 依 YanHeng 提供的照片與參考圖繪製。選課畫面使用國立高雄科技大學線上選課系統的介面。餐廳點餐區與顧客語音點餐兩張情境圖由 AI 生成，機台外型參考自助點餐機外觀圖片進行繪製。組裝工作站為 AI 生成的情境示意。電子零件料卷與標籤特寫以 Blender 建模。專案配圖與互動範例用於說明流程。</p>
+    <h1><span lang="zh-Hant">影像來源</span><span lang="en">Image credits</span></h1>
+    <h2><span lang="zh-Hant">人像與專案圖</span><span lang="en">Portrait and project images</span></h2>
+    <p lang="zh-Hant">黑白肖像和選課情境圖由 AI 依 YanHeng 提供的照片與參考圖繪製。選課畫面使用國立高雄科技大學線上選課系統的介面。餐廳點餐區與顧客語音點餐兩張情境圖由 AI 生成，機台外型參考自助點餐機外觀圖片進行繪製。組裝工作站為 AI 生成的情境示意。電子零件料卷與標籤特寫以 Blender 建模。專案配圖與互動範例用於說明流程。</p>
     <p lang="en">The black-and-white portrait and course registration scene were generated with AI using photos and reference images supplied by YanHeng. The screen shows the online course registration system at National Kaohsiung University of Science and Technology. The two AI-generated restaurant scenes show the ordering area and a customer placing an order by voice. The kiosk design draws on images of self-service ordering machines. The assembly workstation is also an AI-generated illustration. The component reel and the close-up of its label were modeled in Blender. The project images and interactive examples illustrate how each system works.</p>
     <h2>Jetson Orin Nano</h2>
-    <p><a href="https://developer.nvidia.com/blog/develop-ai-powered-robots-smart-vision-systems-and-more-with-nvidia-jetson-orin-nano-developer-kit/">Jetson Orin Nano Developer Kit</a> · © NVIDIA，圖片取自 NVIDIA Technical Blog。</p>
-    <h2>高雄港</h2>
-    <p lang="en"><a href="https://commons.wikimedia.org/wiki/File:Skyline_of_Kaohsiung_Harbor_2014.jpg">Skyline of Kaohsiung Harbor 2014</a> by <a href="https://www.flickr.com/photos/kmkder/">yudeLin</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a></p>
-    <p>原照片經縮小、轉檔為 WebP，網頁以灰階顯示並依畫面尺寸裁切。</p>
-    <h2>情境攝影</h2>
+    <p><a href="https://developer.nvidia.com/blog/develop-ai-powered-robots-smart-vision-systems-and-more-with-nvidia-jetson-orin-nano-developer-kit/">Jetson Orin Nano Developer Kit</a> · © NVIDIA<span lang="zh-Hant">，圖片取自 NVIDIA Technical Blog。</span><span lang="en">. Image from the NVIDIA Technical Blog.</span></p>
+    <h2><span lang="zh-Hant">高雄港</span><span lang="en">Kaohsiung Harbor</span></h2>
+    <p><a href="https://commons.wikimedia.org/wiki/File:Skyline_of_Kaohsiung_Harbor_2014.jpg">Skyline of Kaohsiung Harbor 2014</a> by <a href="https://www.flickr.com/photos/kmkder/">yudeLin</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a></p>
+    <p lang="zh-Hant">原照片經縮小、轉檔為 WebP，網頁以灰階顯示並依畫面尺寸裁切。</p>
+    <p lang="en">The original photo was resized and converted to WebP. The site displays it in grayscale and crops it to fit the screen.</p>
+    <h2><span lang="zh-Hant">情境攝影</span><span lang="en">Stock photography</span></h2>
     <ul>
-      <li><a href="https://images.unsplash.com/photo-1531297484001-80022131f5a1">筆電</a></li>
+      <li><a href="https://images.unsplash.com/photo-1531297484001-80022131f5a1"><span lang="zh-Hant">筆電</span><span lang="en">Laptop</span></a></li>
     </ul>
     <a href="https://unsplash.com/license">Unsplash License</a>
-    <h2>字型</h2>
+    <h2><span lang="zh-Hant">字型</span><span lang="en">Typeface</span></h2>
     <p>Inter · <a href="assets/inter-LICENSE.txt">SIL Open Font License 1.1</a></p>
   </main>
 </body>

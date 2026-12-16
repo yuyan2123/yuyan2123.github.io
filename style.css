@@ -17,6 +17,8 @@
 }
 * { box-sizing: border-box; }
 html { scroll-padding-top: var(--bar); }
+/* Avoid painting empty controls while the first translated render is pending. */
+#home:has(#intro:empty) { visibility: hidden; }
 body {
   margin: 0;
   background: white;
@@ -535,22 +537,23 @@ dd { margin: 5px 0 0; font-weight: 500; font-size: clamp(15px, 1.2vw, 17px); }
 /* More work, biography and contact */
 .excerpt { display: none; }
 @media (min-width: 731px) {
-  .expanded .project:nth-child(4) {
+  /* A single project in the last row can use the space for its description. */
+  .project:nth-child(3n + 4):last-child {
     grid-column: 1 / -1; display: grid;
     grid-template-columns: repeat(3,minmax(0,1fr));
     column-gap: inherit; align-items: center;
     border-radius: 20px;
   }
-  .expanded .project:nth-child(4) .row {
+  .project:nth-child(3n + 4):last-child .row {
     grid-column: 2 / -1; padding: 0 4%; display: block; max-width: 670px;
   }
-  .expanded .project:nth-child(4) .caption strong { font-size: clamp(24px,2.15vw,32px); }
-  .expanded .project:nth-child(4) .excerpt {
+  .project:nth-child(3n + 4):last-child .caption strong { font-size: clamp(24px,2.15vw,32px); }
+  .project:nth-child(3n + 4):last-child .excerpt {
     display: block; font-size: clamp(15px,1.2vw,17px); color: #515154;
     line-height: 1.8; text-wrap: pretty; margin: 12px 0;
   }
-  .expanded .project:nth-child(4) .see { font-size: 16px; }
-  .expanded .project:nth-child(4) .see span { display: inline; }
+  .project:nth-child(3n + 4):last-child .see { font-size: 16px; }
+  .project:nth-child(3n + 4):last-child .see span { display: inline; }
   .project .row { gap: 6px; }
 }
 #about { padding-bottom: clamp(50px, 6vw, 98px); }

@@ -30,8 +30,8 @@ if (startSection === "work" || startSection === "about") {
 const dialog = $("dialog");
 const expand = $("#expand");
 const cardList = $("#projects");
-let lang = "zh";
-try { if (localStorage.getItem("language") === "en") lang = "en"; } catch {}
+const featuredLimit = 6;
+let lang = document.documentElement.lang === "en" ? "en" : "zh";
 let current;
 const workLink = $('nav [data-text="work"]');
 const aboutLink = $('nav [data-text="about"]');
@@ -58,11 +58,12 @@ $("#mail").textContent = profile.email;
 $("#copyright").textContent = "© " + new Date().getFullYear() + " " + profile.name;
 
 function setExpanded(expanded) {
+  expand.hidden = projects.length <= featuredLimit;
+  expanded = expanded && !expand.hidden;
   expand.setAttribute("aria-expanded", expanded);
-  cardList.classList.toggle("expanded", expanded && projects.length === 4);
   $("#projectsTitle").textContent = expanded ? (lang === "zh" ? "全部作品" : "All work") : labels[lang].featured;
   $("#expand span").textContent = labels[lang][expanded ? "collapse" : "all"];
-  [...cardList.children].forEach((card, i) => card.hidden = i >= 3 && !expanded);
+  [...cardList.children].forEach((card, i) => card.hidden = i >= featuredLimit && !expanded);
 }
 
 function outbound(title, url) {
@@ -99,12 +100,11 @@ function render() {
   $("#case").hidden = !current;
   $(".signature").href = current ? location.pathname : "#home";
   aboutLink.href = current ? location.pathname + "#about" : "#about";
-  workLink.href = current ? location.pathname + (projects.indexOf(current) >= 3 ? "?all" : "") + "#work" : "#work";
+  workLink.href = current ? location.pathname + (projects.indexOf(current) >= featuredLimit ? "?all" : "") + "#work" : "#work";
   document.querySelectorAll(".back").forEach(a => a.href = workLink.href);
   if (!current) {
     $(".portrait").src = profile.portrait;
     $(".studio").src = profile.studio;
-    expand.setAttribute("aria-expanded", history.state?.expanded ?? params.has("all"));
   }
 
   const strings = { ...labels[lang], ...profile[lang] };
@@ -133,20 +133,18 @@ function render() {
       card = $("#card").content.firstElementChild.cloneNode(true);
       const image = card.querySelector("img");
       // Fetch collapsed covers with the list, behind the first screen's images.
-      if (i >= 3) image.fetchPriority = "low";
+      if (i >= featuredLimit) image.fetchPriority = "low";
       image.src = project.image;
       card.href = projectLink(project);
       cardList.append(card);
-      if (i >= 3) image.decode().catch(() => {});
+      if (i >= featuredLimit) image.decode().catch(() => {});
     }
     card.querySelector("strong").textContent = project[lang].name;
     card.querySelector(".caption span").textContent = project[lang].type;
     card.querySelector(".excerpt").textContent = project[lang].story;
     card.querySelector(".see span").textContent = strings.details;
   });
-  expand.hidden = projects.length <= 3;
-
-  setExpanded(expand.getAttribute("aria-expanded") === "true");
+  setExpanded(history.state?.expanded ?? params.has("all"));
 }
 
 $("#lang").onclick = () => {
@@ -192,12 +190,13 @@ if (Element.prototype.animate) {
 }
 
 expand.onclick = () => {
+  if (expand.hidden) return;
   const opening = expand.getAttribute("aria-expanded") !== "true";
   setExpanded(opening);
   observeContent();
   history.replaceState({ ...history.state, expanded: opening }, "");
   if (!opening) return;
-  const more = cardList.children[3];
+  const more = cardList.children[featuredLimit];
   if (more.getBoundingClientRect().bottom > innerHeight - 24) {
     scrollToSection(more, true);
   }
