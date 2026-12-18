@@ -1,4 +1,48 @@
 const projectLink = p => "?project=" + encodeURIComponent(p.slug);
+
+// Only files with generated WebP variants belong here. Other images keep their src.
+const imageSets = new Map([[portraitSrc, portraitSrcset]]);
+for (const [name, width, thumbnails] of [
+  ["kiosk-order", 1448, true], ["workshop", 1448, true],
+  ["reel", 1536, true], ["course-selection", 1448, true],
+  ["harbor", 1600], ["mic", 1536], ["board", 1829],
+  ["reel-label", 1440], ["laptop", 1600]
+]) {
+  const src = "assets/" + name + ".webp";
+  imageSets.set(src, imageSrcset(src, width, thumbnails));
+}
+
+// Mirror the grid tracks and breakpoints in style.css, including the full-bleed mobile cover.
+const imageSizes = {
+  card: "(max-width: 730px) 88vw, (max-width: 1000px) 28vw, min(26.6vw, 376px)",
+  studio: "(max-width: 730px) 88vw, (max-width: 1000px) 41.36vw, min(37.92vw, 537px)",
+  cover: "(max-width: 730px) 100vw, (max-width: 1000px) 48.4vw, min(45.84vw, 649px)",
+  chapter: "(max-width: 730px) 88vw, (max-width: 1000px) 41.8vw, min(40.84vw, 579px)",
+  wide: "(max-width: 1000px) 88vw, min(83.33vw, 1180px)",
+  next: "(max-width: 730px) clamp(52px, 16.4vw, 88px), 110px",
+  viewer: "92vw"
+};
+
+function setImage(img, src, sizes) {
+  const srcset = imageSets.get(src);
+  if (srcset) {
+    img.sizes = sizes;
+    img.srcset = srcset;
+  } else {
+    img.removeAttribute("srcset");
+    img.removeAttribute("sizes");
+  }
+  img.src = src;
+}
+
+// Keep the decoded preview behind an incoming image on slow connections.
+function keepImagePreview(img, url) {
+  const frame = img.parentElement;
+  if (!url || (img.complete && img.naturalWidth)) return;
+  frame.style.backgroundImage = `url("${url}")`;
+  img.addEventListener("load", () => frame.style.backgroundImage = "", { once: true });
+}
+
 let gallery = [];
 let slide = 0;
 let shareTimer;
@@ -18,10 +62,8 @@ function picture(src, caption, isCover = false, size = {}) {
   button.className = "zoom";
   button.setAttribute("aria-haspopup", "dialog");
   button.setAttribute("aria-label", labels[lang].view + " · " + caption);
-  // Reuse the Next thumbnail, including its decoded image, as the new cover.
-  const thumb = isCover && $("#next img");
-  const reuse = thumb && thumb.getAttribute("src") === src && (!thumb.complete || thumb.naturalWidth);
-  const img = reuse ? thumb : new Image();
+  // A reused thumbnail can resolve decode() before its larger candidate is ready.
+  const img = new Image();
   img.alt = caption;
   // Reserve space so a lazy image doesn't move the contact anchor during a scroll.
   if (size.width && size.height) {
@@ -29,13 +71,8 @@ function picture(src, caption, isCover = false, size = {}) {
     img.height = size.height;
   }
   if (!isCover) img.loading = "lazy";
-  if (reuse) {
-    const replacement = new Image(140, 105);
-    replacement.alt = "";
-    img.replaceWith(replacement);
-  } else {
-    img.src = src;
-  }
+  const sizes = size.feature ? "100vw" : size.split ? imageSizes.chapter : imageSizes.wide;
+  setImage(img, src, isCover ? imageSizes.cover : sizes);
   button.append(img);
   button.onclick = () => showSlide(index);
   figure.append(button);
@@ -133,7 +170,8 @@ function movePreview(closing) {
     width: view.width + "px", height: view.height + "px"
   });
   const copy = new Image();
-  copy.src = img.src;
+  const photo = $("#photo");
+  copy.src = closing && photo.naturalWidth ? photo.currentSrc : img.currentSrc;
   moving.append(copy);
   surface.append(moving);
   document.body.append(surface);
@@ -182,8 +220,8 @@ function positionNeighbor(index, x, crop) {
   const side = $(".slide-side");
   const panel = side.firstElementChild;
   const img = panel.firstElementChild;
-  const { src } = gallery[(index + gallery.length) % gallery.length];
-  if (img.getAttribute("src") !== src) img.src = src;
+  const { src, button } = gallery[(index + gallery.length) % gallery.length];
+  const sizes = crop ? $("#photo").sizes : imageSizes.viewer;
   // Keep the outgoing zoom and pan inside its own clipped page.
   if (crop) {
     const frame = $(".viewer-frame").getBoundingClientRect();
@@ -192,7 +230,12 @@ function positionNeighbor(index, x, crop) {
       width: crop.width + "px", height: crop.height + "px"
     });
   } else {
-    panel.removeAttribute("style");
+    panel.style.inset = "";
+    panel.style.width = panel.style.height = "";
+  }
+  if (img.getAttribute("src") !== src || img.sizes !== sizes) {
+    setImage(img, src, sizes);
+    keepImagePreview(img, button.querySelector("img").currentSrc);
   }
   side.style.transform = slidePosition(x);
   side.hidden = false;
@@ -225,11 +268,12 @@ function showSlide(index, animate = true) {
   if (moving) positionNeighbor(slide, -direction * distance, crop);
   stopPan();
   slide = next;
-  const { src, caption } = gallery[slide];
+  const { src, caption, button } = gallery[slide];
   magnifier.getAnimations().forEach(animation => animation.cancel());
   magnifier.setAttribute("aria-pressed", "false");
   magnifier.setAttribute("aria-label", lang === "zh" ? "放大兩倍" : "Zoom 2×");
-  $("#photo").src = src;
+  setImage($("#photo"), src, imageSizes.viewer);
+  keepImagePreview($("#photo"), button.querySelector("img").currentSrc);
   $("#photo").alt = caption;
   Array.from($("#legend").children).forEach((line, i) => {
     line.setAttribute("aria-hidden", i !== slide);
@@ -325,7 +369,7 @@ function renderProject(project, strings) {
   $("#next").href = projectLink(next);
   const thumb = $("#next img");
   if (thumb.getAttribute("src") !== next.image) {
-    thumb.src = next.image;
+    setImage(thumb, next.image, imageSizes.next);
     if (mobileLayout.matches) thumb.decode?.().catch(() => {});
   }
   $("#next strong").textContent = next[lang].name;
@@ -628,6 +672,7 @@ function setupGallery() {
     const zoom = !isZoomed();
     magnifier.setAttribute("aria-pressed", zoom);
     if (zoom) {
+      photo.sizes = "184vw";
       const bounds = viewer.getBoundingClientRect();
       const x = point ? point.clientX - bounds.left - bounds.width / 2 : 0;
       const y = point ? point.clientY - bounds.top - bounds.height / 2 : 0;

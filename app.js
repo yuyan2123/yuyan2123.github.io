@@ -96,8 +96,8 @@ function renderAbout(strings) {
 async function loadPortfolioImages() {
   const portrait = $(".portrait");
   const [first, ...others] = cardList.querySelectorAll("img");
-  portrait.src = portraitSrc;
-  if (first) first.src = projects[0].image;
+  setImage(portrait, portraitSrc, portraitSizes);
+  if (first) setImage(first, projects[0].image, imageSizes.card);
 
   // Let the first screen paint before starting background work, even if an image failed.
   await Promise.allSettled([portrait.decode(), first?.decode()]);
@@ -109,11 +109,11 @@ async function loadPortfolioImages() {
     if (!image.hasAttribute("src")) {
       image.fetchPriority = "low";
       image.decoding = "async";
-      image.src = projects[i + 1].image;
+      setImage(image, projects[i + 1].image, imageSizes.card);
     }
     return image.decode();
   }));
-  $(".studio").src = profile.studio;
+  setImage($(".studio"), profile.studio, imageSizes.studio);
 }
 
 function render() {
@@ -370,8 +370,9 @@ async function moveCover(source, from, radius, swap, reuse) {
   if (!reuse) {
     layer.className = "cover moving-cover";
     layer.setAttribute("aria-hidden", "true");
-    const img = (source.querySelector("img") || source).cloneNode();
-    img.loading = "eager";
+    const original = source.querySelector("img") || source;
+    const img = new Image();
+    if (original.currentSrc) img.src = original.currentSrc;
     layer.append(img);
     await coverReady(img);
     if (move !== movingCover) return;
@@ -393,6 +394,13 @@ async function moveCover(source, from, radius, swap, reuse) {
   if (!target) return stopCover();
   move.target = target;
   move.scrollY = scrollY;
+  const copy = layer.firstElementChild;
+  const incoming = target.querySelector("img");
+  keepImagePreview(incoming, copy.currentSrc);
+  // Upgrade the moving copy once the destination has decoded, without delaying the motion.
+  incoming.decode().then(() => {
+    if (move === movingCover && incoming.currentSrc) copy.src = incoming.currentSrc;
+  }).catch(() => {});
   target.classList.add("receiving-cover");
 
   // WebKit can count layout and scroll restoration against the first animation
@@ -431,7 +439,7 @@ async function coverReady(img) {
   const timeout = new Promise(resolve => { timer = setTimeout(resolve, 600); });
   await Promise.race([img.decode?.().catch(() => {}), timeout]);
   clearTimeout(timer);
-  if (!img.complete) {
+  if (!img.complete && !img.parentElement?.style.backgroundImage) {
     img.addEventListener("load", () => {
       if (img.isConnected && !reduceMotion.matches) {
         img.animate?.({ opacity: [0, 1] }, { duration: changeTime, easing: "ease-out" });
@@ -460,7 +468,7 @@ function changePage(link) {
     // A direct project visit can return to a cover before the background queue starts.
     if (previous && !current && (isWork || state.y != null)) {
       const image = card()?.querySelector("img");
-      if (image && !image.hasAttribute("src")) image.src = previous.image;
+      if (image && !image.hasAttribute("src")) setImage(image, previous.image, imageSizes.card);
     }
     const destination = current ? $("#case-name") : isWork ? card() :
       document.getElementById(state.destination) || $("#home");
@@ -528,6 +536,7 @@ function changePage(link) {
       revealsInFlight.push(animation);
     }
   }
+  const preview = share && (source.querySelector("img") || source).currentSrc;
   if (share) source.style.viewTransitionName = "cover";
   const transition = document.startViewTransition(async () => {
     update();
@@ -540,10 +549,12 @@ function changePage(link) {
     target.style.viewTransitionName = "cover";
     const img = target.querySelector("img");
     img.loading = "eager";
+    keepImagePreview(img, preview);
     await coverReady(img);
-    // Keep the full-resolution image underneath WebKit's moving snapshots.
+    // Use the already selected candidate underneath WebKit's moving snapshots.
     if (mobileLayout.matches && pageTransition === transition) {
-      if (img.complete && img.naturalWidth) rootStyle.setProperty("--cover-image", `url("${img.src}")`);
+      const backing = img.naturalWidth ? img.currentSrc : preview;
+      if (backing) rootStyle.setProperty("--cover-image", `url("${backing}")`);
       rootStyle.setProperty("--cover-from", radius + "px");
       rootStyle.setProperty("--cover-to", getComputedStyle(target).borderTopLeftRadius);
     }

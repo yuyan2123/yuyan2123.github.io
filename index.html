@@ -27,14 +27,25 @@
   <meta name="description" content="YanHeng 在高雄從事電腦視覺與邊緣 AI 開發，專案涵蓋智慧製造、影像辨識、語音互動與動作分析。">
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <script>
-    // Start the home portrait before the deferred scripts, except on project pages.
+    // Keep the preload and the displayed portrait on the same responsive candidate.
+    function imageSrcset(src, width, thumbnails = false) {
+      const widths = [400, 640, 832, 960, 1200];
+      if (thumbnails) widths.unshift(160, 320);
+      const sources = widths.map(w => src.replace("assets/", "assets/" + w + "/") + " " + w + "w");
+      return [...sources, src + " " + width + "w"].join(", ");
+    }
+
     const portraitSrc = "assets/graduation.webp";
+    const portraitSrcset = imageSrcset(portraitSrc, 1536);
+    // The portrait is sized by height at a 3:2 aspect ratio.
+    const portraitSizes = "(max-width: 730px) min(121.5vw, 547.5px), (max-width: 1000px) 61.5vw, clamp(607px, min(55.8vw, 80.91vh), 823px)";
     if (!new URLSearchParams(location.search).has("project")) {
       const preload = document.createElement("link");
       preload.rel = "preload";
       preload.as = "image";
       preload.fetchPriority = "high";
-      preload.href = portraitSrc;
+      preload.imageSizes = portraitSizes;
+      preload.imageSrcset = portraitSrcset;
       document.head.append(preload);
     }
 
