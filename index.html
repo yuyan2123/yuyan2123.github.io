@@ -4,7 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>YanHeng</title>
-  <script src="language.js"></script>
+  <script>
+    // Run in the head so the first layout uses the selected language.
+    (() => {
+      const locale = (navigator.language || "zh-TW").toLowerCase();
+      let language = locale === "zh-tw" ? "zh" : "en";
+      try {
+        const saved = localStorage.getItem("language");
+        if (saved === "zh" || saved === "en") language = saved;
+      } catch {
+        // Browser language still works when storage is blocked.
+      }
+      document.documentElement.lang = language === "zh" ? "zh-Hant" : "en";
+    })();
+  </script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NTSQLZP8"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -13,6 +26,29 @@
   </script>
   <meta name="description" content="YanHeng 在高雄從事電腦視覺與邊緣 AI 開發，專案涵蓋智慧製造、影像辨識、語音互動與動作分析。">
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <script>
+    // Start the home portrait before the deferred scripts, except on project pages.
+    const portraitSrc = "assets/graduation.webp";
+    if (!new URLSearchParams(location.search).has("project")) {
+      const preload = document.createElement("link");
+      preload.rel = "preload";
+      preload.as = "image";
+      preload.fetchPriority = "high";
+      preload.href = portraitSrc;
+      document.head.append(preload);
+    }
+
+    // Apple devices prefer system fonts. Leave unknown platforms to CSS.
+    if (/\b(Windows|Android|Linux|CrOS)\b/.test(navigator.userAgent)) {
+      const font = document.createElement("link");
+      font.rel = "preload";
+      font.as = "font";
+      font.type = "font/woff2";
+      font.crossOrigin = "anonymous";
+      font.href = "assets/inter.woff2";
+      document.head.append(font);
+    }
+  </script>
   <link rel="stylesheet" href="style.css">
   <script src="content.js" defer></script>
   <script src="examples.js" defer></script>
@@ -80,7 +116,7 @@
             <a href="#about" class="link"><span data-text="about"></span><svg aria-hidden="true"><use href="#chevron"/></svg></a>
           </div>
         </div>
-        <img class="portrait" alt="" fetchpriority="high" width="1536" height="1024">
+        <img class="portrait" alt="" loading="eager" fetchpriority="high" width="1536" height="1024">
       </div>
     </section>
 
@@ -111,7 +147,7 @@
           <p data-text="hobby"></p>
           <a href="#contact" class="link"><span data-text="contact"></span><svg aria-hidden="true"><use href="#chevron"/></svg></a>
         </div>
-        <img class="studio" loading="lazy" width="1600" height="1067" alt="">
+        <img class="studio" fetchpriority="low" decoding="async" width="1600" height="1067" alt="">
       </div>
       <div class="wrap background">
         <details>

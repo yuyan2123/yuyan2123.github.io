@@ -3,7 +3,6 @@ const profile = {
   name: "YanHeng",
   greeting: "Hi, I’m YanHeng.",
   signature: "assets/signature.svg",
-  portrait: "assets/graduation.webp",
   studio: "assets/harbor.webp",
   email: "yanheng0803@gmail.com",
   socials: [

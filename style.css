@@ -130,6 +130,7 @@ h2 { font-size: clamp(32px, 2.8vw, 42px); line-height: 1.24; letter-spacing: -.0
 #about { background: #f5f5f7; }
 .bio { display: grid; grid-template-columns: 1fr 1fr; gap: 9%; align-items: center; padding-block: clamp(56px,6vw,86px) clamp(38px,4.5vw,70px); }
 .studio { filter: grayscale(100%); width: 100%; grid-area: 1 / 1; border-radius: 20px; }
+.studio:not([src]) { visibility: hidden; }
 .bio p { line-height: 1.8; color: #515154; margin-top: 1em; text-wrap: pretty; }
 .bio .link { margin-top: 24px; }
 #contact { text-align: center; padding: 115px 0; }

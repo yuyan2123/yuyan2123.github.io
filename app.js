@@ -93,6 +93,29 @@ function renderAbout(strings) {
     [textNode("dt", name), textNode("dd", list)]));
 }
 
+async function loadPortfolioImages() {
+  const portrait = $(".portrait");
+  const [first, ...others] = cardList.querySelectorAll("img");
+  portrait.src = portraitSrc;
+  if (first) first.src = projects[0].image;
+
+  // Let the first screen paint before starting background work, even if an image failed.
+  await Promise.allSettled([portrait.decode(), first?.decode()]);
+  await new Promise(resolve => {
+    if (window.requestIdleCallback) requestIdleCallback(resolve, { timeout: 500 });
+    else setTimeout(resolve, 0);
+  });
+  await Promise.allSettled(others.map((image, i) => {
+    if (!image.hasAttribute("src")) {
+      image.fetchPriority = "low";
+      image.decoding = "async";
+      image.src = projects[i + 1].image;
+    }
+    return image.decode();
+  }));
+  $(".studio").src = profile.studio;
+}
+
 function render() {
   const params = new URLSearchParams(location.search);
   current = projects.find(p => p.slug === params.get("project"));
@@ -102,10 +125,6 @@ function render() {
   aboutLink.href = current ? location.pathname + "#about" : "#about";
   workLink.href = current ? location.pathname + (projects.indexOf(current) >= featuredLimit ? "?all" : "") + "#work" : "#work";
   document.querySelectorAll(".back").forEach(a => a.href = workLink.href);
-  if (!current) {
-    $(".portrait").src = profile.portrait;
-    $(".studio").src = profile.studio;
-  }
 
   const strings = { ...labels[lang], ...profile[lang] };
   const locale = lang === "en" ? "en" : "zh-Hant";
@@ -131,13 +150,8 @@ function render() {
     let card = cardList.children[i];
     if (!card) {
       card = $("#card").content.firstElementChild.cloneNode(true);
-      const image = card.querySelector("img");
-      // Fetch collapsed covers with the list, behind the first screen's images.
-      if (i >= featuredLimit) image.fetchPriority = "low";
-      image.src = project.image;
       card.href = projectLink(project);
       cardList.append(card);
-      if (i >= featuredLimit) image.decode().catch(() => {});
     }
     card.querySelector("strong").textContent = project[lang].name;
     card.querySelector(".caption span").textContent = project[lang].type;
@@ -145,6 +159,7 @@ function render() {
     card.querySelector(".see span").textContent = strings.details;
   });
   setExpanded(history.state?.expanded ?? params.has("all"));
+  if (!$(".portrait").hasAttribute("src")) loadPortfolioImages();
 }
 
 $("#lang").onclick = () => {
@@ -442,6 +457,11 @@ function changePage(link) {
 
   function update() {
     render();
+    // A direct project visit can return to a cover before the background queue starts.
+    if (previous && !current && (isWork || state.y != null)) {
+      const image = card()?.querySelector("img");
+      if (image && !image.hasAttribute("src")) image.src = previous.image;
+    }
     const destination = current ? $("#case-name") : isWork ? card() :
       document.getElementById(state.destination) || $("#home");
     focusSection(destination);
