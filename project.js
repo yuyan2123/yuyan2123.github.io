@@ -45,6 +45,7 @@ function keepImagePreview(img, url) {
 
 let gallery = [];
 let slide = 0;
+let slideRequest = 0;
 let shareTimer;
 let stopPan;
 let previewMotion;
@@ -194,6 +195,7 @@ function movePreview(closing) {
 
 function closePreview() {
   if (!dialog.open || previewMotion?.closing) return;
+  slideRequest++;
   stopSlideMotion();
   if (previewMotion) {
     // Reverse a quick dismissal from the current frame.
@@ -252,11 +254,28 @@ function settleSlide(offset, distance) {
   };
 }
 
-function showSlide(index, animate = true) {
+// A chapter thumbnail and a 92vw gallery slide can select different WebP files.
+function prepareSlide(item) {
+  if (!item.viewerImage) {
+    item.viewerImage = new Image();
+    setImage(item.viewerImage, item.src, imageSizes.viewer);
+    item.ready = item.viewerImage.decode().catch(() => {});
+  }
+  return item.ready;
+}
+
+async function showSlide(index, animate = true) {
   if (previewMotion?.closing) return;
+  const request = ++slideRequest;
+  const next = (index + gallery.length) % gallery.length;
+  const item = gallery[next];
+  if (dialog.open && next !== slide) {
+    // Keep the current image and caption together until the incoming pixels are ready.
+    await prepareSlide(item);
+    if (request !== slideRequest || !dialog.open || gallery[next] !== item) return;
+  }
   finishPreviewMotion();
   const magnifier = $("#magnify");
-  const next = (index + gallery.length) % gallery.length;
   const moving = dialog.open && next !== slide && animate && !reduceMotion.matches;
   // Use the requested direction before wrapping from the last photo to the first.
   const direction = Math.sign(index - slide);
@@ -288,10 +307,12 @@ function showSlide(index, animate = true) {
     root.style.setProperty("--gallery-gutter", innerWidth - root.clientWidth + "px");
     dialog.showModal();
     movePreview(false);
-    // Warm the neighboring photos before the first swipe.
-    for (const item of gallery) item.button.querySelector("img").loading = "eager";
   } else if (moving) {
     settleSlide(direction * distance + (direction * offset < 0 ? offset : 0), distance);
+  }
+  for (const direction of [-1, 1]) {
+    const neighbor = gallery[(slide + direction + gallery.length) % gallery.length];
+    if (neighbor !== item) prepareSlide(neighbor);
   }
 }
 

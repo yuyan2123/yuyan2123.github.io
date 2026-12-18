@@ -95,21 +95,24 @@ function renderAbout(strings) {
 
 async function loadPortfolioImages() {
   const portrait = $(".portrait");
-  const [first, ...others] = cardList.querySelectorAll("img");
+  const covers = [...cardList.querySelectorAll("img")];
+  // Match the project grid even on wide touchscreens.
+  const columns = matchMedia("(max-width: 730px)").matches ? 1 : 3;
+  const firstRow = covers.slice(0, columns);
   setImage(portrait, portraitSrc, portraitSizes);
-  if (first) setImage(first, projects[0].image, imageSizes.card);
+  firstRow.forEach((image, i) => setImage(image, projects[i].image, imageSizes.card));
 
   // Let the first screen paint before starting background work, even if an image failed.
-  await Promise.allSettled([portrait.decode(), first?.decode()]);
+  await Promise.allSettled([portrait, ...firstRow].map(image => image.decode()));
   await new Promise(resolve => {
     if (window.requestIdleCallback) requestIdleCallback(resolve, { timeout: 500 });
     else setTimeout(resolve, 0);
   });
-  await Promise.allSettled(others.map((image, i) => {
+  await Promise.allSettled(covers.slice(columns).map((image, i) => {
     if (!image.hasAttribute("src")) {
       image.fetchPriority = "low";
       image.decoding = "async";
-      setImage(image, projects[i + 1].image, imageSizes.card);
+      setImage(image, projects[i + columns].image, imageSizes.card);
     }
     return image.decode();
   }));
